@@ -7,7 +7,7 @@ import {
   type Peticion,
   type ResultadoDelFlujo,
 } from '@synergos/vitals-core';
-import { RESERVA_RELOJ, ReservaElementComponent, sanitizeReservaConfig } from './reserva';
+import { RESERVA_RELOJ, ReservaElementComponent, sanitizeReservaConfig, servicioDelEnlace } from './reserva';
 import { leerPendiente } from './reserva.strategy';
 import { asentar } from '../../../../../../tools/asentar';
 
@@ -558,6 +558,79 @@ describe('<synergos-reserva>', () => {
     expect(host().querySelector('.sg-reserva__mias')).toBeNull();
   });
 
+  // ── «Reservar»: varios servicios, el de entrada y sin la puerta (D-011-R1) ──────
+
+  const ASESORIA = { ...SERVICIO, id: 'b1f0c2d4-0000-4000-8000-000000000030', nombre: 'Asesoría express · 30 min', duracionMinutos: 30 };
+  const RESERVAR = { ...CONFIG, servicio: undefined, servicios: [SERVICIO, ASESORIA] };
+
+  it('en «Reservar» se elige primero el servicio: sin él no hay día, y elegido lee SUS franjas y reserva ESE', async () => {
+    const guion = puerta({ disponibilidad: franjas(['10:00', 1]), cotizar: COTIZA, abrir: () => ok(respuesta('Running')) });
+    await montar(RESERVAR, { guion });
+
+    expect(component.pantalla()).toBe('elegir');
+    expect(texto('.sg-reserva__form label')).toContain('Servicio');
+    expect(Array.from(host().querySelectorAll('select')[0]!.options, (o) => o.textContent?.trim())).toEqual([
+      '—',
+      SERVICIO.nombre,
+      ASESORIA.nombre,
+    ]);
+    expect(host().querySelectorAll<HTMLSelectElement>('select')[1]!.disabled).toBe(true);
+    expect(host().querySelector('.sg-reserva__servicio')).toBeNull();
+
+    const elige = host().querySelectorAll<HTMLSelectElement>('select')[0]!;
+    elige.value = SERVICIO.id;
+    elige.dispatchEvent(new Event('change'));
+    await elegir(MIERCOLES, '10:00');
+    await component.reservar();
+    await pintar();
+
+    expect(JSON.parse(guion.de('disponibilidad')[0]!.cuerpo ?? '{}').servicio).toEqual({ kind: 'reservas.servicio', id: SERVICIO.id });
+    expect(JSON.parse(guion.de('abrir')[0]!.cuerpo ?? '{}').servicio).toEqual({ kind: 'reservas.servicio', id: SERVICIO.id });
+    expect(component.pantalla()).toBe('apartada');
+    expect(texto('.sg-reserva__comprobante .sg-reserva__servicio')).toBe(SERVICIO.nombre);
+  });
+
+  it('el botón de la ficha (?servicio=<nombre>) entra con ese servicio elegido', async () => {
+    window.history.replaceState(null, '', '/booking/reservar?servicio=Masaje%20terap%C3%A9utico');
+    await montar(RESERVAR, { guion: puerta({}) });
+
+    expect(component.servicio()?.id).toBe(SERVICIO.id);
+    expect(host().querySelector<HTMLSelectElement>('select')!.value).toBe(SERVICIO.id);
+  });
+
+  it('el servicio de la dirección: por clave, por nombre o por el comienzo de UN nombre; si no, ninguno', () => {
+    const ofrecidos = [SERVICIO, ASESORIA];
+    expect(servicioDelEnlace(ofrecidos, `?servicio=${ASESORIA.id}`)?.id).toBe(ASESORIA.id);
+    expect(servicioDelEnlace(ofrecidos, '?servicio=asesoria%20EXPRESS%20%C2%B7%2030%20min')?.id).toBe(ASESORIA.id);
+    expect(servicioDelEnlace(ofrecidos, '?servicio=Masaje')?.id).toBe(SERVICIO.id);
+    expect(servicioDelEnlace([SERVICIO, { ...ASESORIA, nombre: 'Masaje relajante' }], '?servicio=Masaje')).toBeUndefined();
+    expect(servicioDelEnlace(ofrecidos, '?servicio=Yoga')).toBeUndefined();
+    expect(servicioDelEnlace(ofrecidos, '')).toBeUndefined();
+  });
+
+  it('en «Reservar», lo pendiente de un servicio lo elige y lo consulta antes que nada', async () => {
+    sessionStorage.setItem(
+      `synergos:reserva:pendiente:${ASESORIA.id}`,
+      JSON.stringify({ servicio: ASESORIA.id, ventana: VENTANA, llave: 'f'.repeat(32), id: 'rs-1' }),
+    );
+    const guion = puerta({ consultar: () => ok(respuesta('Running', { datos: { servicio: { kind: 'reservas.servicio', id: ASESORIA.id }, ventana: VENTANA, total: TOTAL } })) });
+    await montar(RESERVAR, { guion });
+
+    expect(guion.ops()).toEqual(['consultar']);
+    expect(component.servicio()?.id).toBe(ASESORIA.id);
+    expect(component.pantalla()).toBe('apartada');
+  });
+
+  it('sin la puerta (503 en el despliegue) lo dice con el enlace alternativo, sin horario y sin llamar a nada', async () => {
+    const guion = puerta({});
+    await montar({ ...RESERVAR, camino: 'no-disponible', enlaceAlternativo: '/synergos/contacto/' }, { guion });
+
+    expect(guion.vistas).toEqual([]);
+    expect(texto('.sg-reserva__nota')).toBe('La reserva en línea no está disponible ahora.');
+    expect(host().querySelector<HTMLAnchorElement>('a.sg-reserva__cta')?.getAttribute('href')).toBe('/synergos/contacto/');
+    expect(host().querySelector('select')).toBeNull();
+  });
+
   // ── Sesión y enlace del aviso ───────────────────────────────────────────────
 
   it('con el CMS delante y sin miembro: elegir lee las franjas y no cotiza, y el enlace al login vuelve a esta página', async () => {
@@ -650,5 +723,7 @@ describe('<synergos-reserva>', () => {
     expect(sanitizeReservaConfig({ camino: ' Apagada ' } as never).camino).toBe('apagada');
     expect(sanitizeReservaConfig({ servicio: { ...SERVICIO, abre: '18:00', cierra: '08:00' } } as never).servicio).toBeUndefined();
     expect(sanitizeReservaConfig({ servicio: { ...SERVICIO, dias: ['Lunes', 'Monday'] } } as never).servicio?.dias).toEqual(['Monday']);
+    expect(sanitizeReservaConfig({ servicios: [SERVICIO, { ...SERVICIO, dias: [] }, 'x'] } as never).servicios).toEqual([SERVICIO]);
+    expect(sanitizeReservaConfig({ servicios: [{ ...SERVICIO, dias: [] }] } as never).servicios).toBeUndefined();
   });
 });

@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -16,6 +17,8 @@ import {
   createConfigInputTransform,
   omitUndefinedProperties,
   resolveConfigValue,
+  SelectComponent,
+  type SelectOption,
 } from '@synergos/shared';
 import type { ReservaProps, ServicioReservable } from '@synergos/contracts';
 import {
@@ -58,6 +61,7 @@ import {
   tomarEleccion,
   type FranjaLeida,
   type Importe,
+  type EleccionGuardada,
   type PaginaDeReservas,
   type PendienteGuardada,
   type ReservaAsentada,
@@ -93,6 +97,13 @@ function servicioSaneado(valor: unknown): ServicioReservable | undefined {
   return { id, nombre, duracionMinutos: duracion, dias, abre: abre as string, cierra: cierra as string };
 }
 
+/** Los servicios que el bloque ofrece, cada uno saneado; los incompletos no se ofrecen. Sin ninguno, `undefined`. */
+function serviciosSaneados(valor: unknown): ServicioReservable[] | undefined {
+  if (!Array.isArray(valor)) return undefined;
+  const servicios = valor.map(servicioSaneado).filter((s): s is ServicioReservable => s !== undefined);
+  return servicios.length > 0 ? servicios : undefined;
+}
+
 /**
  * Lo que llega en `config`, saneado. Exportado: `contrato-synhost.spec.ts` lo ejecuta con el
  * `config` real de la vista.
@@ -102,6 +113,7 @@ export function sanitizeReservaConfig(value: ReservaConfig): ReservaConfig {
     heading: coerceTrimmedStringInput(value.heading),
     subheading: coerceTrimmedStringInput(value.subheading),
     servicio: servicioSaneado(value.servicio),
+    servicios: serviciosSaneados(value.servicios),
     enlaceAlternativo: coerceTrimmedStringInput(value.enlaceAlternativo),
     camino: coerceStringEnumInput(value.camino, CAMINOS),
     zona: coerceTrimmedStringInput(value.zona),
@@ -215,6 +227,7 @@ function textosDeReserva() {
     noConfigurado: t('Booking.Slot.NotConfigured', 'Este bloque todavía no tiene un servicio reservable.'),
     conElNegocio: t('Booking.Slot.ManageWithBusiness', 'Para cambiar o cancelar una reserva confirmada, contacta al negocio.'),
     sinCupo: t('Booking.Slot.Full', 'sin cupo'),
+    servicioElegible: t('Booking.Slot.Service', 'Servicio'),
     sinHoras: t('Booking.Slot.NoTimesLeft', 'No quedan horas libres ese día. Elige otro.'),
     apartadaHasta: t('Booking.Slot.HeldUntil', 'Apartada hasta las'),
     misReservas: t('Booking.Slot.MyBookings', 'Mis reservas'),
@@ -282,6 +295,29 @@ function rechazosDeReserva(): {
   };
 }
 
+/**
+ * El parámetro con el que el botón de una ficha lleva a «Reservar» (`?servicio=`): el mismo que lee el formulario de
+ * solicitud (D-016-C24). Trae el nombre del servicio —o su clave— y preselecciona ese servicio.
+ */
+export const PARAMETRO_DEL_SERVICIO = 'servicio';
+
+const normalizado = (texto: string): string =>
+  texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+/**
+ * El servicio que pide la dirección (`?servicio=`), entre los ofrecidos: por su clave, por su nombre, o por el comienzo de
+ * su nombre si sólo uno empieza así («Masaje terapéutico» → «Masaje terapéutico · 60 min»). Si no, ninguno: no se adivina.
+ */
+export function servicioDelEnlace(ofrecidos: readonly ServicioReservable[], busqueda: string): ServicioReservable | undefined {
+  const pedido = new URLSearchParams(busqueda).get(PARAMETRO_DEL_SERVICIO)?.trim();
+  if (!pedido) return undefined;
+  const buscado = normalizado(pedido);
+  const exacto = ofrecidos.find((s) => s.id === pedido || normalizado(s.nombre) === buscado);
+  if (exacto) return exacto;
+  const empiezan = ofrecidos.filter((s) => normalizado(s.nombre).startsWith(buscado));
+  return empiezan.length === 1 ? empiezan[0] : undefined;
+}
+
 /** La reserva del enlace del aviso: `?reserva={id}`. Vacío sin ella. */
 function reservaDelEnlace(): string {
   if (typeof window === 'undefined') return '';
@@ -305,7 +341,8 @@ function consumirReservaDelEnlace(): void {
  * `<synergos-reserva>` — la reserva de un servicio por franja (011-booking-reserva, ADR 0140).
  *
  * <p>El servicio es el de la página: lo eligió el editor y el CMS lo manda con su duración, sus
- * días y su horario. Al elegir el día, la agenda dice qué horas quedan libres (la lectura
+ * días y su horario. En una página que no es una ficha («Reservar») el CMS manda los servicios
+ * reservables del sitio y quien reserva elige primero uno (D-011-R1). Al elegir el día, la agenda dice qué horas quedan libres (la lectura
  * `disponibilidad`, abierta también a quien no inició sesión); sin esa lectura se ofrecen las del
  * horario sin marcar ninguna. El total lo cotiza el servidor. Reservar es de miembros: sin sesión,
  * el enlace al login, que vuelve aquí con la misma franja elegida.</p>
@@ -323,6 +360,7 @@ function consumirReservaDelEnlace(): void {
   standalone: true,
   templateUrl: './reserva.html',
   styleUrl: './reserva.scss',
+  imports: [SelectComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'sg-reserva' },
 })
@@ -343,6 +381,10 @@ export class ReservaElementComponent implements OnInit {
   readonly txt = textosDeReserva();
   readonly #rechazos = rechazosDeReserva();
 
+  constructor() {
+    afterNextRender(() => this.#pintado.set(true));
+  }
+
   readonly heading = computed(() =>
     resolveConfigValue(
       coerceTrimmedStringInput(this.headingInput()),
@@ -353,7 +395,30 @@ export class ReservaElementComponent implements OnInit {
   readonly subheading = computed(() =>
     resolveConfigValue(coerceTrimmedStringInput(this.subheadingInput()), this.config()?.subheading, ''),
   );
-  readonly servicio = computed(() => this.config()?.servicio ?? null);
+  /** Lo que el bloque ofrece: los servicios del sitio en «Reservar», o el de la ficha. */
+  readonly ofrecidos = computed<readonly ServicioReservable[]>(() => {
+    const config = this.config();
+    return config?.servicios ?? (config?.servicio ? [config.servicio] : []);
+  });
+  /** Quien reserva elige el servicio: el bloque no trae uno de entrada y ofrece alguno. */
+  readonly eligeServicio = computed(() => !this.config()?.servicio && this.ofrecidos().length > 0);
+  /** La clave del servicio elegido entre los ofrecidos. */
+  readonly servicioElegido = signal('');
+  /**
+   * Lo que se le pasa al átomo `syn-select`: el elegido, desde el primer pintado. El átomo fija `value` antes de pintar sus
+   * opciones, y un servicio que llega ya elegido (lo pendiente, lo de antes del login, `?servicio=`) se perdería y mostraría
+   * «—»; pasado después, sus opciones ya existen.
+   */
+  readonly valorDelServicio = computed(() => (this.#pintado() ? this.servicioElegido() : ''));
+  readonly #pintado = signal(false);
+  /** Las opciones del átomo `syn-select` en «Reservar»: «—» y los servicios ofrecidos, por su nombre. */
+  readonly opcionesDeServicio = computed<readonly SelectOption[]>(() => [
+    { value: '', label: '—' },
+    ...this.ofrecidos().map((s) => ({ value: s.id, label: s.nombre })),
+  ]);
+  readonly servicio = computed<ServicioReservable | null>(
+    () => this.config()?.servicio ?? this.ofrecidos().find((s) => s.id === this.servicioElegido()) ?? null,
+  );
   readonly enlaceAlternativo = computed(() => this.config()?.enlaceAlternativo ?? '');
   /** Sin camino declarado no se reserva: el CMS lo manda siempre, y standalone no hay puerta. */
   readonly camino = computed<Camino>(() => (this.config()?.camino as Camino | undefined) ?? 'no-disponible');
@@ -394,7 +459,7 @@ export class ReservaElementComponent implements OnInit {
     const camino = this.camino();
     if (camino === 'apagada') return 'apagada';
     if (camino !== 'puerta' || this.noDisponible()) return 'no-disponible';
-    if (!this.servicio() || !this.zona()) return 'sin-servicio';
+    if ((!this.servicio() && !this.eligeServicio()) || !this.zona()) return 'sin-servicio';
     if (this.sesionRequerida()) return 'sesion';
     return this.paso().tipo;
   });
@@ -477,8 +542,7 @@ export class ReservaElementComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    const servicio = this.servicio();
-    if (this.camino() !== 'puerta' || !servicio || !this.zona()) return;
+    if (this.camino() !== 'puerta' || !this.zona() || (!this.servicio() && !this.eligeServicio())) return;
     if (!hayCoordinador(this.#host, FLUJO_RESERVA)) {
       this.noDisponible.set(true);
       return;
@@ -496,6 +560,21 @@ export class ReservaElementComponent implements OnInit {
       return;
     }
 
+    // En «Reservar» se entra con el servicio que tiene algo pendiente, el que se eligió antes de ir al login o el que
+    // pide el botón de la ficha (?servicio=).
+    let eleccionDeEntrada: EleccionGuardada | null = null;
+    if (this.eligeServicio()) {
+      const ofrecidos = this.ofrecidos();
+      const conEleccion = ofrecidos.map((s) => ({ servicio: s, eleccion: tomarEleccion(s.id) })).find((x) => x.eleccion);
+      const busqueda = typeof window === 'undefined' ? '' : window.location.search;
+      const deEntrada =
+        ofrecidos.find((s) => leerPendiente(s.id)) ?? conEleccion?.servicio ?? servicioDelEnlace(ofrecidos, busqueda);
+      if (deEntrada) this.servicioElegido.set(deEntrada.id);
+      eleccionDeEntrada = conEleccion?.servicio.id === deEntrada?.id ? (conEleccion?.eleccion ?? null) : null;
+    }
+    const servicio = this.servicio();
+    if (!servicio) return;
+
     const pendiente = leerPendiente(servicio.id);
     if (pendiente?.id) {
       void this.revisar(pendiente.id);
@@ -504,7 +583,7 @@ export class ReservaElementComponent implements OnInit {
       this.aviso.set(this.#rechazos.porClase.reintentable);
     } else {
       // De vuelta del login: la misma franja que se eligió antes de ir.
-      const eleccion = tomarEleccion(servicio.id);
+      const eleccion = this.eligeServicio() ? eleccionDeEntrada : tomarEleccion(servicio.id);
       if (eleccion) {
         this.dia.set(eleccion.dia);
         this.hora.set(eleccion.hora);
@@ -515,6 +594,18 @@ export class ReservaElementComponent implements OnInit {
   }
 
   // ── Elegir ─────────────────────────────────────────────────────────────
+
+  /** El servicio, en «Reservar»: cambiarlo empieza la elección de nuevo. */
+  elegirServicio(id: string): void {
+    this.servicioElegido.set(id);
+    this.dia.set('');
+    this.hora.set('');
+    this.#cotizacionEnCurso++;
+    this.cotizacion.set({ estado: 'nada' });
+    this.#lecturaEnCurso++;
+    this.lectura.set({ estado: 'sin-lectura' });
+    this.aviso.set('');
+  }
 
   elegirDia(evento: Event): void {
     this.dia.set((evento.target as HTMLSelectElement | null)?.value ?? '');
@@ -701,9 +792,9 @@ export class ReservaElementComponent implements OnInit {
     this.mias.set({ estado: 'error', mensaje: this.#mensaje(r.rechazo) });
   }
 
-  /** Una de «mis reservas» de este servicio, apartada y sin confirmar: se retoma para terminarla o cancelarla. */
+  /** Una de «mis reservas» de un servicio que ofrece este bloque, apartada y sin confirmar: se retoma. */
   esRetomable(r: ReservaLeida): boolean {
-    return r.estado === 'Running' && r.servicio === this.servicio()?.id;
+    return r.estado === 'Running' && this.ofrecidos().some((s) => s.id === r.servicio);
   }
 
   retomar(r: ReservaLeida): void {
@@ -742,6 +833,10 @@ export class ReservaElementComponent implements OnInit {
    * persona la canceló, el servidor la dio por deshecha y no queda nada por deshacer.
    */
   #asentar(reserva: ReservaLeida, rechazo: RechazoDelFlujo | null, operacion: 'abrir' | 'cerrar' | 'cancelar' | 'consultar'): void {
+    // En «Reservar», la reserva leída (el enlace del aviso, «mis reservas») elige su servicio.
+    if (this.eligeServicio() && this.ofrecidos().some((s) => s.id === reserva.servicio)) {
+      this.servicioElegido.set(reserva.servicio ?? '');
+    }
     const servicio = this.servicio();
     switch (reserva.estado) {
       case 'Completed':
