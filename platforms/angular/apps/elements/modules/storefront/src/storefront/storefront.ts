@@ -82,6 +82,8 @@ export function sanitizeStorefrontConfig(value: StorefrontConfig): StorefrontCon
     cabecera: coerceModoDeCabecera(value.cabecera),
     // D-016-Y4: sólo el 1 cambia algo (el título de la pieza pasa a h1); cualquier otro valor la deja en su h2.
     headingLevel: value.headingLevel === 1 ? 1 : undefined,
+    // D-016-Z1b: el servidor dice si hay sesión (como en Ehr); sólo el true cambia algo en la vista del vendedor.
+    sinSesion: typeof value.sinSesion === 'boolean' ? value.sinSesion : undefined,
   });
 }
 let storefrontInstanceId = 0;
@@ -247,6 +249,12 @@ export class StorefrontElementComponent implements OnInit {
   readonly textoOtraPestana = 'Otra pestaña tomó esta sesión de compra. Tu carrito se sincronizó.';
 
   readonly textoDatosDeEjemplo = 'Mostrando datos de ejemplo: el motor de la tienda aún no responde.';
+
+  /**
+   * D-016-Z1b: sin sesión, el escritorio del vendedor es el de ejemplo desde el primer pintado; el aviso no llega tarde
+   * a empujar la página cuando la consulta falla.
+   */
+  readonly sinSesion = computed(() => this.config()?.sinSesion === true);
 
   readonly degraded = computed(() => {
     // Recompute on each navigation/data load; the flag is set by the API client.

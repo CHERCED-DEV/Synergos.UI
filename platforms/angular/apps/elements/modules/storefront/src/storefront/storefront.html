@@ -75,7 +75,9 @@
   }
 
   <!-- Mock-data degradation notice -->
-  @if (degraded()) {
+  <!-- D-016-Z1b: sin sesión, el escritorio del vendedor ya dice desde el principio que es de ejemplo; este aviso llegaba
+       tarde, encima, a empujarlo, y decía que el motor no respondía cuando lo que falta es la sesión. -->
+  @if (degraded() && !(sinSesion() && navegacion.view() === 'seller')) {
     <syn-status-banner tone="degraded" [message]="textoDatosDeEjemplo" />
   }
 
@@ -112,7 +114,7 @@
       <sg-tienda-cuenta />
     }
     @case ('seller') {
-      <sg-tienda-vendedor [degraded]="degraded()" />
+      <sg-tienda-vendedor [degraded]="degraded() || sinSesion()" />
     }
   }
 

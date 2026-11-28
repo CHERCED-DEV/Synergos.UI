@@ -1267,3 +1267,8 @@
     }
   }
 }
+
+// D-016-Z1b: la reserva de la ficha mientras llega el inmueble.
+.realty__reserva {
+  min-block-size: 100svh;
+}
