@@ -65,8 +65,9 @@
       }
     </nav>
 
-    <!-- ─── Main outlet ─────────────────────────────────────────────────────── -->
-    <main class="ehr__main">
+    <!-- ─── Main outlet: un div, no un <main>. La página del CMS ya tiene su único <main>, y la app vive dentro de él
+         (D-016-Z8: /healthcare/ tenía dos). ─── -->
+    <div class="ehr__main">
       @if (liveConflict()) {
         <p class="ehr__notice" role="status">Otra pestaña tomó esta sesión. Tu agenda se sincronizó.</p>
       }
@@ -929,7 +930,7 @@
           }
         }
       }
-    </main>
+    </div>
   </div>
 </section>
 
