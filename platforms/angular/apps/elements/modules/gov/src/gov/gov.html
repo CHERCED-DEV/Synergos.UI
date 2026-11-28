@@ -134,14 +134,7 @@
           resultsNoun: { one: 'trámite', many: 'trámites' }
         }"
         [items]="services()"
-        [facets]="[
-          {
-            key: 'category',
-            label: 'Categoría',
-            kind: 'SingleSelect',
-            values: categoryFacetValues
-          }
-        ]"
+        [facets]="categoryFacets()"
         [loading]="loading()"
         [itemTemplate]="serviceCard"
         (criteriachange)="onDiscoveryChange($event)"
@@ -157,7 +150,7 @@
             </h2>
             <p class="svc-card__summary">{{ svc.summary }}</p>
             <ul class="svc-card__meta" aria-label="Datos del trámite">
-              <li class="gv-tag">{{ categoryLabel(svc.category) }}</li>
+              <li class="gv-tag">{{ svc.category }}</li>
               <li class="gv-tag" [class.gv-tag--ok]="svc.feeMinor === 0">{{ feeLabel(svc.feeMinor, svc.currency) }}</li>
               <li class="gv-tag">Respuesta en ~{{ svc.estimatedDays }} días hábiles</li>
             </ul>
@@ -178,7 +171,7 @@
         <h1 class="ficha__title">{{ svc.name }}</h1>
         <p class="ficha__summary">{{ svc.summary }}</p>
         <ul class="svc-card__meta" aria-label="Datos del trámite">
-          <li class="gv-tag">{{ categoryLabel(svc.category) }}</li>
+          <li class="gv-tag">{{ svc.category }}</li>
           <li class="gv-tag" [class.gv-tag--ok]="!hasFee()">{{ feeLabel(svc.feeMinor, svc.currency) }}</li>
         </ul>
       </header>

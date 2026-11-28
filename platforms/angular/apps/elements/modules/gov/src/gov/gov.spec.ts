@@ -284,18 +284,50 @@ describe('GovElementComponent (v2 dual face)', () => {
     await new Promise((resolve) => setTimeout(resolve, 160));
   }
 
-  // ── D-VERT-1: la faceta «Categoría» ofrece las categorías que tienen trámites ──
-  it('la faceta de categoría ofrece Subsidios y no Tributario, y sale de la misma lista que las etiquetas', async () => {
+  // ── D-VERT-2.1: la faceta «Categoría» sale de las categorías del catálogo ─────
+  /** Un servidor que contesta el catálogo con estos trámites; lo demás cae como siempre. */
+  function catalogoDelServidor(servicios: readonly Record<string, unknown>[]): ReturnType<typeof vi.fn> {
+    return vi.fn((url: string) =>
+      String(url).includes('/services')
+        ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ services: servicios }) } as Response)
+        : Promise.reject(new Error('offline')),
+    );
+  }
+
+  const tramite = (id: string, category: string): Record<string, unknown> => ({
+    id, name: id, summary: '', category, agency: 'Ventanilla', estimatedDays: 1, feeMinor: 0, currency: 'COP',
+  });
+
+  it('la faceta de categoría trae las categorías del catálogo, una vez cada una y en su orden', async () => {
+    await createComponent(
+      NEGOCIO_DEL_CMS,
+      catalogoDelServidor([tramite('a', 'Identidad'), tramite('b', 'Subsidios'), tramite('c', 'Identidad')]),
+    );
+
+    const [faceta] = component.categoryFacets();
+    expect(faceta.key).toBe('category');
+    expect(faceta.values).toEqual([
+      { value: 'Identidad', label: 'Identidad' },
+      { value: 'Subsidios', label: 'Subsidios' },
+    ]);
+  });
+
+  it('un catálogo sin categorías no pinta la faceta: no vuelve a una lista de la app', async () => {
+    await createComponent(NEGOCIO_DEL_CMS, catalogoDelServidor([tramite('a', ''), tramite('b', '  ')]));
+
+    expect(component.categoryFacets()).toEqual([]);
+  });
+
+  it('sin el servidor, la faceta sale del catálogo de ejemplo, como sus tarjetas', async () => {
     await createComponent();
 
-    expect(component.categoryFacetValues.map((v) => v.value)).toEqual([
-      'identidad',
-      'salud',
-      'subsidios',
-      'vehiculos',
-      'empresa',
+    expect(component.categoryFacets()[0].values.map((v) => v.value)).toEqual([
+      'Identidad',
+      'Vehículos',
+      'Salud',
+      'Empresa',
+      'Tributario',
     ]);
-    expect(component.categoryLabel('subsidios')).toBe('Subsidios');
   });
 
   // ── empty: pristine portal, citizen face, seeded catalogue, no active state ───
@@ -1795,10 +1827,11 @@ describe('GovApiClient (v2 contract)', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))));
     const client = createClient();
 
+    // Como el servidor: la categoría casa sin importar tildes ni mayúsculas.
     const services = await client.services('/api/gov', '', 'vehiculos');
     expect(client.degraded).toBe(true);
     expect(services.length).toBeGreaterThan(0);
-    expect(services.every((s) => s.category === 'vehiculos')).toBe(true);
+    expect(services.every((s) => s.category === 'Vehículos')).toBe(true);
   });
 
   // ── CMS#116 · la tasa que el expediente escribía y nadie leía ────────────────

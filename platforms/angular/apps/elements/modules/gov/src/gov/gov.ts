@@ -126,23 +126,6 @@ const ROLES: readonly { key: GovRole; label: string }[] = [
   { key: 'officer', label: 'Funcionario' },
 ];
 
-/**
- * Las categorías del catálogo de trámites. Son las que tienen trámites: «Tributario» no tenía ninguno y el subsidio de
- * vivienda, que es de «Subsidios», no se podía filtrar (D-VERT-1). La faceta del buscador sale de esta misma lista.
- */
-const CATEGORIES: readonly { key: string; label: string }[] = [
-  { key: '', label: 'Todos' },
-  { key: 'identidad', label: 'Identidad' },
-  { key: 'salud', label: 'Salud' },
-  { key: 'subsidios', label: 'Subsidios' },
-  { key: 'vehiculos', label: 'Vehículos' },
-  { key: 'empresa', label: 'Empresa' },
-];
-
-/** Los valores de la faceta «Categoría»: las categorías, sin «Todos», que es no filtrar. */
-const CATEGORY_FACET_VALUES: readonly { value: string; label: string }[] = CATEGORIES.filter(
-  (entry) => entry.key !== '',
-).map((entry) => ({ value: entry.key, label: entry.label }));
 
 /**
  * Los filtros de la cola.
@@ -365,8 +348,18 @@ export class GovElementComponent implements OnInit {
   readonly instanceId = (govInstanceId += 1);
   readonly fieldId = `syn-gov-${this.instanceId}`;
   readonly roles = ROLES;
-  readonly categories = CATEGORIES;
-  readonly categoryFacetValues = CATEGORY_FACET_VALUES;
+  /**
+   * Las categorías del catálogo, tal como las trae (D-VERT-2.1): las de la primera carga sin búsqueda ni filtro. Antes
+   * eran una lista de la app, y se desalineaba con el catálogo («Tributario» sin trámites, «Subsidios» sin filtro).
+   */
+  readonly #categoriasDelCatalogo = signal<readonly string[]>([]);
+  /** La faceta «Categoría»: una por categoría del catálogo. Sin categorías no se pinta (por ausencia, no por lista fija). */
+  readonly categoryFacets = computed(() => {
+    const valores = this.#categoriasDelCatalogo().map((categoria) => ({ value: categoria, label: categoria }));
+    return valores.length > 0
+      ? [{ key: 'category', label: 'Categoría', kind: 'SingleSelect' as const, values: valores }]
+      : [];
+  });
 
   // ─── Outputs ───────────────────────────────────────────────────────────────
   readonly viewchange = output<GovView>();
@@ -1241,9 +1234,14 @@ export class GovElementComponent implements OnInit {
     this.loading.set(true);
     this.errorMessage.set('');
     try {
-      const services = await this.#api.services(this.apiBase(), this.searchTerm().trim(), this.category());
+      const term = this.searchTerm().trim();
+      const category = this.category();
+      const services = await this.#api.services(this.apiBase(), term, category);
       this.services.set(services);
       this.servicesLoaded.set(true);
+      if (!term && !category) {
+        this.#categoriasDelCatalogo.set(categoriasDe(services));
+      }
     } catch (error) {
       this.errorMessage.set('No pudimos cargar los trámites. Intente de nuevo.');
       void error;
@@ -2010,10 +2008,6 @@ export class GovElementComponent implements OnInit {
     return isClosedStatus(status);
   }
 
-  categoryLabel(category: string): string {
-    return CATEGORIES.find((entry) => entry.key === category)?.label ?? category;
-  }
-
   priorityLabel(priority: string): string {
     switch (priority) {
       case 'urgent':
@@ -2127,4 +2121,16 @@ export class GovElementComponent implements OnInit {
   private announce(message: string): void {
     this.#announcer.announce(message);
   }
+}
+
+/** Las categorías de un catálogo, una vez cada una y en el orden en que aparecen. */
+function categoriasDe(servicios: readonly GovService[]): readonly string[] {
+  const vistas = new Set<string>();
+  for (const servicio of servicios) {
+    const categoria = servicio.category.trim();
+    if (categoria) {
+      vistas.add(categoria);
+    }
+  }
+  return [...vistas];
 }

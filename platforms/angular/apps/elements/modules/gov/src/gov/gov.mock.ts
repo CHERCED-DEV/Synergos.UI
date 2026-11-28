@@ -59,7 +59,7 @@ export const MOCK_SERVICES: readonly MockServiceDetail[] = [
     name: 'Expedición de pasaporte',
     summary:
       'Obtenga su pasaporte para viajar fuera del país. Se solicita en línea y se recoge en la sede.',
-    category: 'identidad',
+    category: 'Identidad',
     agency: 'Ventanilla de Pasaportes (ejemplo)',
     estimatedDays: 8,
     steps: [
@@ -84,7 +84,7 @@ export const MOCK_SERVICES: readonly MockServiceDetail[] = [
     name: 'Certificado de antecedentes judiciales',
     summary:
       'Descargue el certificado que dice si tiene o no antecedentes judiciales. Es gratis e inmediato.',
-    category: 'identidad',
+    category: 'Identidad',
     agency: 'Ventanilla de Certificados (ejemplo)',
     estimatedDays: 1,
     steps: [
@@ -101,7 +101,7 @@ export const MOCK_SERVICES: readonly MockServiceDetail[] = [
     name: 'Duplicado de licencia de conducción',
     summary:
       'Pida una copia de su licencia si la perdió o se la robaron. Llega a su casa en pocos días.',
-    category: 'vehiculos',
+    category: 'Vehículos',
     agency: 'Ventanilla de Tránsito (ejemplo)',
     estimatedDays: 5,
     steps: [
@@ -120,7 +120,7 @@ export const MOCK_SERVICES: readonly MockServiceDetail[] = [
     name: 'Actualización de datos del hogar (ejemplo)',
     summary:
       'Actualice la información de su hogar para que su clasificación de ejemplo refleje su situación.',
-    category: 'salud',
+    category: 'Salud',
     agency: 'Ventanilla de Programas Sociales (ejemplo)',
     estimatedDays: 15,
     steps: [
@@ -138,7 +138,7 @@ export const MOCK_SERVICES: readonly MockServiceDetail[] = [
     name: 'Renovación de matrícula mercantil',
     summary:
       'Renueve cada año la matrícula de su negocio para mantenerlo activo y al día ante la ley.',
-    category: 'empresa',
+    category: 'Empresa',
     agency: 'Ventanilla de Empresas (ejemplo)',
     estimatedDays: 3,
     steps: [
@@ -157,7 +157,7 @@ export const MOCK_SERVICES: readonly MockServiceDetail[] = [
     name: 'Certificado de paz y salvo predial',
     summary:
       'Certifique que su predio no debe impuesto predial. Lo necesita para vender o hipotecar.',
-    category: 'tributario',
+    category: 'Tributario',
     agency: 'Ventanilla de Hacienda (ejemplo)',
     estimatedDays: 2,
     steps: [
