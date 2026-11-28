@@ -73,7 +73,6 @@ const DEFAULT_MAX_PER_ROOM = 4;
 const DEFAULT_MAX_CHILD_AGE = 17;
 const MIN_ADULTS_PER_ROOM = 1;
 const CHILD_AGE_FLOOR = 2; // infante 0-2
-const ADULT_AGE_FLOOR = 12; // adulto 12+
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -231,6 +230,12 @@ export class PaxSelectorElementComponent {
     );
     return resolved >= 0 ? Math.trunc(resolved) : DEFAULT_MAX_CHILD_AGE;
   });
+
+  /**
+   * Desde qué edad se es adulto: la siguiente a la última de niño. Estaba fija en 12 mientras los niños iban de 0 a 17, y
+   * un huésped de 14 años era las dos cosas (D-VERT-1). Sale de `maxChildAge`, así que una sola cifra manda en las dos.
+   */
+  readonly adultAgeFloor = computed(() => this.maxChildAge() + 1);
 
   /** Selectable age options for a child (0 … maxChildAge inclusive). */
   readonly childAgeOptions = computed<readonly number[]>(() =>
@@ -444,12 +449,12 @@ export class PaxSelectorElementComponent {
     });
   }
 
-  /** Band label for a given child age (infante 0-2 · niño 2-12 · adulto 12+). */
+  /** La franja de una edad: infante (0-1), niño (2 a `maxChildAge`) y adulto desde `adultAgeFloor`. */
   ageBandLabel(age: number): string {
     if (age < CHILD_AGE_FLOOR) {
       return 'infante';
     }
-    if (age < ADULT_AGE_FLOOR) {
+    if (age < this.adultAgeFloor()) {
       return 'niño';
     }
     return 'adulto';
