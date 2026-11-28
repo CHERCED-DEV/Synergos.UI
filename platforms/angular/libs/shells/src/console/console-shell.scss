@@ -50,9 +50,11 @@
     border-radius: syn.$radius-lg;
     background: var(--shc-surface-muted);
 
+    // D-016-Z1b: en pantalla estrecha, dos columnas fijas. En fila con salto, el contador que llega con los datos
+    // («Pedidos 2») ensanchaba un botón y los demás cambiaban de renglón (CLS 0,2 en el escritorio del vendedor).
     @media (max-width: #{syn.px-to-rem(860)}) {
-      flex-direction: row;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 

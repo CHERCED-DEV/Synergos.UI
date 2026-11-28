@@ -786,6 +786,8 @@ export interface StorefrontProps {
   readonly cabecera?: string;
   /** decision */
   readonly headingLevel?: number;
+  /** sesion */
+  readonly sinSesion: boolean;
 }
 
 /** <synergos-tabs> · pieza */
@@ -2722,7 +2724,7 @@ export const STOREFRONT_SYNHOST: ElementoSynHost<StorefrontProps> = {
   record: "StorefrontProps",
   diccionario: ["Storefront.Purchase","Storefront.Cart"],
   claves: ["Storefront.Cart.Suggestions","Storefront.Purchase.ConfirmPending","Storefront.Purchase.Failed","Storefront.Purchase.InProgress","Storefront.Purchase.LinkSignIn","Storefront.Purchase.NotFound","Storefront.Purchase.NotOnSale","Storefront.Purchase.OrdersSignIn","Storefront.Purchase.OrdersUnavailable","Storefront.Purchase.OutOfStock","Storefront.Purchase.PaymentDeclined","Storefront.Purchase.PendingCancel","Storefront.Purchase.PendingCancelled","Storefront.Purchase.PendingFound","Storefront.Purchase.PendingResume","Storefront.Purchase.PromoExpired","Storefront.Purchase.PromoFixed","Storefront.Purchase.PromoRemoved","Storefront.Purchase.PromoTooMany","Storefront.Purchase.PromoUnknown","Storefront.Purchase.Refunded","Storefront.Purchase.Retry","Storefront.Purchase.SessionRequired","Storefront.Purchase.SignIn","Storefront.Purchase.SignInText","Storefront.Purchase.SignInTitle","Storefront.Purchase.TrackingUnavailable","Storefront.Purchase.Unavailable","Storefront.Purchase.Unknown"],
-  campos: ["heading","subheading","apiBase","lecturasBase","purchasePath","shippingCountry","zonaHoraria","vista","filtros","rutas","cabecera","headingLevel"],
+  campos: ["heading","subheading","apiBase","lecturasBase","purchasePath","shippingCountry","zonaHoraria","vista","filtros","rutas","cabecera","headingLevel","sinSesion"],
   listas: {"filtros":["campo","valor"],"rutas":["vista","url"]},
   selectores: [
     {
@@ -2806,7 +2808,8 @@ export const STOREFRONT_SYNHOST: ElementoSynHost<StorefrontProps> = {
       }
     ],
     "cabecera": "secundaria",
-    "headingLevel": 1
+    "headingLevel": 1,
+    "sinSesion": false
   },
 };
 
