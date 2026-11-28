@@ -17,6 +17,23 @@ describe('PaxSelectorElementComponent', () => {
     fixture.detectChanges();
   });
 
+  it('las edades de adulto y de niño no se solapan: adulto es la siguiente a la última de niño (D-VERT-1)', async () => {
+    const pistas = () =>
+      [...fixture.nativeElement.querySelectorAll('.pax-selector__row-hint')].map((el: Element) => el.textContent?.trim());
+
+    expect(pistas().slice(0, 2)).toEqual(['18 años o más', '0 a 17 años']);
+    expect(component.ageBandLabel(14)).toBe('niño');
+    expect(component.ageBandLabel(18)).toBe('adulto');
+
+    fixture.componentRef.setInput('maxChildAge', 11);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(pistas().slice(0, 2)).toEqual(['12 años o más', '0 a 11 años']);
+    expect(component.ageBandLabel(11)).toBe('niño');
+    expect(component.ageBandLabel(12)).toBe('adulto');
+  });
+
   it('should start with one room, one adult, no children (default case)', () => {
     expect(component).toBeTruthy();
     expect(component.totalRooms()).toBe(1);

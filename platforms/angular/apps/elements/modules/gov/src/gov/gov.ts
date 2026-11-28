@@ -126,14 +126,23 @@ const ROLES: readonly { key: GovRole; label: string }[] = [
   { key: 'officer', label: 'Funcionario' },
 ];
 
+/**
+ * Las categorías del catálogo de trámites. Son las que tienen trámites: «Tributario» no tenía ninguno y el subsidio de
+ * vivienda, que es de «Subsidios», no se podía filtrar (D-VERT-1). La faceta del buscador sale de esta misma lista.
+ */
 const CATEGORIES: readonly { key: string; label: string }[] = [
   { key: '', label: 'Todos' },
   { key: 'identidad', label: 'Identidad' },
   { key: 'salud', label: 'Salud' },
-  { key: 'tributario', label: 'Tributario' },
+  { key: 'subsidios', label: 'Subsidios' },
   { key: 'vehiculos', label: 'Vehículos' },
   { key: 'empresa', label: 'Empresa' },
 ];
+
+/** Los valores de la faceta «Categoría»: las categorías, sin «Todos», que es no filtrar. */
+const CATEGORY_FACET_VALUES: readonly { value: string; label: string }[] = CATEGORIES.filter(
+  (entry) => entry.key !== '',
+).map((entry) => ({ value: entry.key, label: entry.label }));
 
 /**
  * Los filtros de la cola.
@@ -357,6 +366,7 @@ export class GovElementComponent implements OnInit {
   readonly fieldId = `syn-gov-${this.instanceId}`;
   readonly roles = ROLES;
   readonly categories = CATEGORIES;
+  readonly categoryFacetValues = CATEGORY_FACET_VALUES;
 
   // ─── Outputs ───────────────────────────────────────────────────────────────
   readonly viewchange = output<GovView>();

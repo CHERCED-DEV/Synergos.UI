@@ -20,6 +20,12 @@ export const CRITERIOS_LIMPIOS: CriteriosDelCatalogo = { term: '', facets: {}, s
 /** Los órdenes que el borde entiende; otro cualquiera es «relevancia». */
 const ORDENES: readonly SortKey[] = ['relevance', 'price-asc', 'price-desc', 'newest'];
 
+/** El campo de la faceta de oferta del catálogo: el mismo que usa el filtro fijo de la página «Ofertas». */
+const CAMPO_DE_LA_OFERTA = 'oferta';
+
+/** Cuántas tarjetas lleva cada riel de la portada. */
+const TARJETAS_POR_RIEL = 4;
+
 /**
  * El catálogo de una tienda (014-despiece-tienda, T008): lo que se busca y lo que se encontró, los rieles de la
  * portada, y la ficha abierta con la variante y la cantidad elegidas.
@@ -44,7 +50,16 @@ export class CatalogoDeLaTienda {
   readonly searched = signal(false);
 
   // ─── Home (derived rails) ────────────────────────────────────────────────────
-  readonly deals = computed(() => this.products().filter((product) => product.listAmount).slice(0, 4));
+  /**
+   * Las ofertas del catálogo entero, pedidas con su faceta (D-VERT-1). Antes salían de la página cargada: la portada
+   * trae 12 de 24 productos y mostraba 2 de las 4 ofertas. `null` mientras no se pidieron, o si el catálogo no tiene
+   * faceta de oferta: entonces el riel cae a las de la página, como antes.
+   */
+  readonly #ofertas = signal<readonly ShopProduct[] | null>(null);
+  #ofertasPedidas = false;
+  readonly deals = computed(() =>
+    (this.#ofertas() ?? this.products().filter((product) => product.listAmount)).slice(0, TARJETAS_POR_RIEL),
+  );
   readonly topRated = computed(() =>
     [...this.products()].sort((a, b) => b.rating - a.rating).slice(0, 4),
   );
@@ -130,11 +145,40 @@ export class CatalogoDeLaTienda {
         })),
       );
       this.searched.set(true);
+      void this.#cargarOfertas(result.facets);
     } catch (error) {
       this.#avisos.errorMessage.set(this.#textos.busquedaCaida);
       void error;
     } finally {
       this.#avisos.loading.set(false);
+    }
+  }
+
+  /**
+   * Las ofertas para el riel de la portada: una sola vez, con los valores que el catálogo da a su faceta de oferta. Si
+   * falla, el riel sigue con las de la página: es un riel, no la búsqueda, y no se avisa.
+   */
+  async #cargarOfertas(facetas: readonly Facet[]): Promise<void> {
+    const oferta = facetas.find((facet) => facet.key === CAMPO_DE_LA_OFERTA);
+    if (this.#ofertasPedidas || !oferta || oferta.values.length === 0) {
+      return;
+    }
+    this.#ofertasPedidas = true;
+    const criteria: SearchCriteria = {
+      q: '',
+      category: '',
+      facets: { [CAMPO_DE_LA_OFERTA]: oferta.values.map((value) => value.value) },
+      sort: 'relevance',
+      page: 1,
+    };
+    try {
+      const result = await this.#orchestrator.callApi(`search:${JSON.stringify(criteria)}`, () =>
+        this.#api.search(this.#config.apiBase(), criteria, this.currency(), this.#config.lecturasBase()),
+      );
+      this.#ofertas.set(result.products.filter((product) => product.listAmount));
+    } catch (error) {
+      this.#ofertasPedidas = false;
+      void error;
     }
   }
 
