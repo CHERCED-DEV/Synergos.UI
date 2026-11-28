@@ -1267,11 +1267,18 @@ function normalizeActions(value: unknown): readonly CaseAction[] {
 
 // ─── Mock catálogo/form helpers (delegate to the seeded catalogue) ──────────────
 
+/** Una categoría para comparar: sin tildes, en minúsculas y sin espacios a los lados. */
+function sinTildes(valor: string): string {
+  return valor.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+}
+
 function mockServices(q: string, category: string): readonly GovService[] {
   const term = q.trim().toLowerCase();
   let services = MOCK_SERVICES.map((detail) => toServiceSummary(detail));
   if (category) {
-    services = services.filter((service) => service.category === category);
+    // Como el servidor: la categoría casa sin importar tildes ni mayúsculas (D-VERT-2.1).
+    const buscada = sinTildes(category);
+    services = services.filter((service) => sinTildes(service.category) === buscada);
   }
   if (term) {
     services = services.filter(
