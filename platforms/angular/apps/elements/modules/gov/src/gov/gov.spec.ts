@@ -284,6 +284,20 @@ describe('GovElementComponent (v2 dual face)', () => {
     await new Promise((resolve) => setTimeout(resolve, 160));
   }
 
+  // ── D-VERT-1: la faceta «Categoría» ofrece las categorías que tienen trámites ──
+  it('la faceta de categoría ofrece Subsidios y no Tributario, y sale de la misma lista que las etiquetas', async () => {
+    await createComponent();
+
+    expect(component.categoryFacetValues.map((v) => v.value)).toEqual([
+      'identidad',
+      'salud',
+      'subsidios',
+      'vehiculos',
+      'empresa',
+    ]);
+    expect(component.categoryLabel('subsidios')).toBe('Subsidios');
+  });
+
   // ── empty: pristine portal, citizen face, seeded catalogue, no active state ───
   // ── UI#91: el scope con espacio, tilde y «:» no rompe los enlaces profundos ──
   //
