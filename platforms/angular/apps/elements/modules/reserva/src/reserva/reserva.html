@@ -17,6 +17,9 @@
   }
   @case ('no-disponible') {
     <p class="sg-reserva__nota">{{ txt.noDisponible }}</p>
+    @if (enlaceAlternativo()) {
+      <a class="sg-reserva__cta" [href]="enlaceAlternativo()">{{ txt.alternativa }}</a>
+    }
   }
   @case ('sin-servicio') {
     <p class="sg-reserva__nota">{{ txt.noConfigurado }}</p>
@@ -28,15 +31,25 @@
     <p class="sg-reserva__nota">{{ txt.revisando }}</p>
   }
   @case ('elegir') {
-    @if (servicio(); as s) {
+    @if (servicio() || eligeServicio()) {
       <section class="sg-reserva__form">
-        <p class="sg-reserva__servicio">{{ s.nombre }}</p>
-        <p class="sg-reserva__meta">{{ duracion() }}</p>
+        @if (eligeServicio()) {
+          <syn-select
+            class="sg-reserva__elige"
+            [label]="txt.servicioElegible"
+            [options]="opcionesDeServicio()"
+            [value]="valorDelServicio()"
+            (valueChange)="elegirServicio($event)"
+          />
+        } @else if (servicio(); as s) {
+          <p class="sg-reserva__servicio">{{ s.nombre }}</p>
+          <p class="sg-reserva__meta">{{ duracion() }}</p>
+        }
 
         <div class="sg-reserva__campos">
           <label class="sg-reserva__campo">
             <span>{{ txt.dia }}</span>
-            <select class="sg-reserva__select" [value]="dia()" (change)="elegirDia($event)">
+            <select class="sg-reserva__select" [value]="dia()" [disabled]="!servicio()" (change)="elegirDia($event)">
               <option value="">—</option>
               @for (d of dias(); track d.fecha) {
                 <option [value]="d.fecha" [selected]="d.fecha === dia()">{{ d.etiqueta }}</option>

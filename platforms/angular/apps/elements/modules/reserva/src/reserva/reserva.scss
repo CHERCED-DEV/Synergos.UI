@@ -26,8 +26,8 @@
 
 .sg-reserva__title {
   margin: 0;
-  font-size: 1.5rem;
-  line-height: 1.2;
+  font-size: var(--syn-font-size-2xl, 1.5rem);
+  line-height: var(--syn-line-height-tight, 1.25);
 }
 
 .sg-reserva__lead {
@@ -100,7 +100,7 @@
 
 .sg-reserva__servicio {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: var(--syn-font-size-lg, 1.125rem);
   font-weight: 600;
 }
 
@@ -108,6 +108,11 @@
 .sg-reserva__nota {
   margin: 0;
   color: var(--rs-muted);
+}
+
+// El servicio en «Reservar» es el átomo `syn-select`: su anfitrión, en bloque como los campos.
+.sg-reserva__elige {
+  display: block;
 }
 
 .sg-reserva__campos {

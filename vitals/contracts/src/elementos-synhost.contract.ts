@@ -673,6 +673,8 @@ export interface ReservaProps {
   /** contenido */
   readonly servicio?: ServicioReservable;
   /** contenido */
+  readonly servicios?: readonly ServicioReservable[];
+  /** contenido */
   readonly enlaceAlternativo?: string;
   /** negocio */
   readonly camino: string;
@@ -2368,9 +2370,9 @@ export const RESERVA_SYNHOST: ElementoSynHost<ReservaProps> = {
   tipo: "funcionalidad",
   record: "ReservaProps",
   diccionario: ["Booking.Slot"],
-  claves: ["Booking.Slot.Alternative","Booking.Slot.Cancel","Booking.Slot.Cancelled","Booking.Slot.Check","Booking.Slot.Checking","Booking.Slot.Confirm","Booking.Slot.Confirmed","Booking.Slot.Day","Booking.Slot.Defaults.Heading","Booking.Slot.Duration","Booking.Slot.Errors.Busy","Booking.Slot.Errors.Expired","Booking.Slot.Errors.Generic","Booking.Slot.Errors.NotBookable","Booking.Slot.Errors.OutsideHours","Booking.Slot.Errors.Past","Booking.Slot.Errors.Payment","Booking.Slot.Errors.Taken","Booking.Slot.Full","Booking.Slot.HeldUntil","Booking.Slot.ManageWithBusiness","Booking.Slot.Minutes","Booking.Slot.MyBookings","Booking.Slot.NoBookings","Booking.Slot.NoTimesLeft","Booking.Slot.NotConfigured","Booking.Slot.Number","Booking.Slot.PastBookings","Booking.Slot.Pending","Booking.Slot.Quoting","Booking.Slot.Reserve","Booking.Slot.SignIn","Booking.Slot.States.Compensated","Booking.Slot.States.Compensating","Booking.Slot.States.CompensationFailed","Booking.Slot.States.Completed","Booking.Slot.States.Running","Booking.Slot.Time","Booking.Slot.Total","Booking.Slot.Unavailable","Booking.Slot.Upcoming"],
-  campos: ["heading","subheading","servicio","enlaceAlternativo","camino","zona"],
-  listas: {},
+  claves: ["Booking.Slot.Alternative","Booking.Slot.Cancel","Booking.Slot.Cancelled","Booking.Slot.Check","Booking.Slot.Checking","Booking.Slot.Confirm","Booking.Slot.Confirmed","Booking.Slot.Day","Booking.Slot.Defaults.Heading","Booking.Slot.Duration","Booking.Slot.Errors.Busy","Booking.Slot.Errors.Expired","Booking.Slot.Errors.Generic","Booking.Slot.Errors.NotBookable","Booking.Slot.Errors.OutsideHours","Booking.Slot.Errors.Past","Booking.Slot.Errors.Payment","Booking.Slot.Errors.Taken","Booking.Slot.Full","Booking.Slot.HeldUntil","Booking.Slot.ManageWithBusiness","Booking.Slot.Minutes","Booking.Slot.MyBookings","Booking.Slot.NoBookings","Booking.Slot.NoTimesLeft","Booking.Slot.NotConfigured","Booking.Slot.Number","Booking.Slot.PastBookings","Booking.Slot.Pending","Booking.Slot.Quoting","Booking.Slot.Reserve","Booking.Slot.Service","Booking.Slot.SignIn","Booking.Slot.States.Compensated","Booking.Slot.States.Compensating","Booking.Slot.States.CompensationFailed","Booking.Slot.States.Completed","Booking.Slot.States.Running","Booking.Slot.Time","Booking.Slot.Total","Booking.Slot.Unavailable","Booking.Slot.Upcoming"],
+  campos: ["heading","subheading","servicio","servicios","enlaceAlternativo","camino","zona"],
+  listas: {"servicios":["id","nombre","duracionMinutos","dias","abre","cierra"]},
   selectores: [],
   ejemplo: {
     "culture": "es-CO",
@@ -2388,6 +2390,20 @@ export const RESERVA_SYNHOST: ElementoSynHost<ReservaProps> = {
       "abre": "08:00",
       "cierra": "18:00"
     },
+    "servicios": [
+      {
+        "id": "51e3c7f8-96f8-4458-a650-5adec6126174",
+        "nombre": "Masaje terapéutico · 60 min",
+        "duracionMinutos": 60,
+        "dias": [
+          "Monday",
+          "Wednesday",
+          "Friday"
+        ],
+        "abre": "08:00",
+        "cierra": "18:00"
+      }
+    ],
     "enlaceAlternativo": "/booking/reservar/",
     "camino": "no-disponible",
     "zona": "America/Bogota"
