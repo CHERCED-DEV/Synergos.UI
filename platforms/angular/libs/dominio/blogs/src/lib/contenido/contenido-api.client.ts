@@ -154,6 +154,8 @@ export function normalizeAuthor(value: unknown): Author | null {
     postsCount: Math.trunc(readNumber(value['postsCount'])),
     // Sólo cuando lo es: un miembro no lleva la marca.
     ...(readBoolean(value['editorial']) ? { editorial: true } : {}),
+    // Sólo cuando el servidor dice que no lo tiene: sin el dato, la tarjeta enlaza como siempre.
+    ...(value['hasProfile'] === false ? { sinPerfil: true } : {}),
   };
 }
 
