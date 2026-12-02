@@ -23,6 +23,28 @@ export interface Rechazo {
   readonly transient: boolean;
 }
 
+export interface ReservasCancelacionEntrada {
+  readonly reserva: string;
+}
+
+export interface ReservasCancelacionPagina {
+  readonly items: readonly ReservasCancelacionRespuesta[];
+  readonly total: number;
+  readonly offset: number;
+  readonly hasMore: boolean;
+}
+
+export interface ReservasCancelacionRespuesta {
+  readonly id: string;
+  readonly flujo: string;
+  readonly numero: string;
+  readonly estado: string;
+  readonly datos: { readonly reserva: string | null; readonly total: { readonly amount: number; readonly currency: string; } | null; };
+  readonly compensacionesPendientes: number;
+  readonly error: string | null;
+  readonly deshaciendo: boolean;
+}
+
 export interface ReservasServicioCotizacion {
   readonly flujo: string;
   readonly datos: { readonly servicio: { readonly kind: "reservas.servicio"; readonly id: string; } | null; readonly ventana: { readonly start: string; readonly end: string; } | null; readonly total: { readonly amount: number; readonly currency: string; } | null; readonly vence: string | null; };
@@ -78,6 +100,12 @@ export interface OperacionDeLaPuerta<TMetodo extends "GET" | "POST", TConsulta, 
 
 /** Lo que la puerta expone de este orquestador: por flujo, y por su nombre en la puerta. */
 export interface OperacionesDeLaPuerta {
+  readonly "reservas.cancelacion": {
+    readonly abrir: OperacionDeLaPuerta<"POST", undefined, ReservasCancelacionEntrada, ReservasCancelacionRespuesta, "requerida">;
+    readonly cancelar: OperacionDeLaPuerta<"POST", { readonly id: string; }, undefined, ReservasCancelacionRespuesta, "ninguna">;
+    readonly consultar: OperacionDeLaPuerta<"GET", { readonly id: string; }, undefined, ReservasCancelacionRespuesta, "ninguna">;
+    readonly listar: OperacionDeLaPuerta<"GET", { readonly estado?: string; readonly offset?: number; readonly limit?: number; }, undefined, ReservasCancelacionPagina, "ninguna">;
+  };
   readonly "reservas.servicio": {
     readonly abrir: OperacionDeLaPuerta<"POST", undefined, ReservasServicioEntrada, ReservasServicioRespuesta, "requerida">;
     readonly cancelar: OperacionDeLaPuerta<"POST", { readonly id: string; }, undefined, ReservasServicioRespuesta, "ninguna">;
@@ -111,6 +139,12 @@ export type TablaDeLaPuerta<TOperaciones> = {
  * mismo documento que el mapa, y `satisfies` los cruza.
  */
 export const OPERACIONES_DE_LA_PUERTA = {
+  "reservas.cancelacion": {
+    abrir: { metodo: "POST", llave: "requerida", consulta: [] },
+    cancelar: { metodo: "POST", llave: "ninguna", consulta: ["id"] },
+    consultar: { metodo: "GET", llave: "ninguna", consulta: ["id"] },
+    listar: { metodo: "GET", llave: "ninguna", consulta: ["estado", "offset", "limit"] },
+  },
   "reservas.servicio": {
     abrir: { metodo: "POST", llave: "requerida", consulta: [] },
     cancelar: { metodo: "POST", llave: "ninguna", consulta: ["id"] },

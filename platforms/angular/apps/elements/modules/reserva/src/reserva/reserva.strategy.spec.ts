@@ -29,6 +29,7 @@ const SERVICIO = {
   dias: ['Saturday', 'Sunday'],
   abre: '09:00',
   cierra: '13:00',
+  plazoCancelacionHoras: 24,
 };
 
 describe('el horario en la zona del sitio', () => {
