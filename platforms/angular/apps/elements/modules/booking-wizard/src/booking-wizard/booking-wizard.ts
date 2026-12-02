@@ -204,6 +204,8 @@ export function sanitizeBookingWizardConfig(value: BookingWizardConfig): Booking
     destinationLabel: coerceTrimmedStringInput(value.destinationLabel),
     // Por dónde reserva (ADR 0140; línea 006), como lo DECLARA el CMS: uno de los dos, o nada (la directa).
     bookingPath: value.bookingPath === 'puerta' || value.bookingPath === 'directa' ? value.bookingPath : undefined,
+    // La estadía del catálogo (D-006-H1): la búsqueda sólo trae sus habitaciones.
+    stay: coerceTrimmedStringInput(value.stay),
   });
 }
 
@@ -598,6 +600,7 @@ export class BookingWizardElementComponent implements OnInit {
           checkIn: this.checkIn(),
           checkOut: this.checkOut(),
           rooms: this.rooms(),
+          stay: this.config()?.stay,
         },
       });
       this.offers.set(products);
