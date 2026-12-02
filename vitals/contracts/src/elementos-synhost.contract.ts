@@ -364,6 +364,8 @@ export interface BookingWizardProps {
   readonly apiBase: string;
   /** negocio */
   readonly bookingPath: string;
+  /** contenido */
+  readonly stay?: string;
 }
 
 /** <synergos-breadcrumb> · pieza · diccionario: Nav.Breadcrumb */
@@ -1176,14 +1178,15 @@ export const BOOKING_WIZARD_SYNHOST: ElementoSynHost<BookingWizardProps> = {
   record: "BookingWizardProps",
   diccionario: ["Travel.Booking"],
   claves: ["Travel.Booking.BadRequest","Travel.Booking.CancelPending","Travel.Booking.CancelledNoCharge","Travel.Booking.Generic","Travel.Booking.HoldExpired","Travel.Booking.ItemNotFulfilled","Travel.Booking.ItemTaken","Travel.Booking.NoDates","Travel.Booking.NotBookable","Travel.Booking.NotConfirmable","Travel.Booking.NotFound","Travel.Booking.NothingFulfilled","Travel.Booking.PartRefunded","Travel.Booking.PartiallyConfirmed","Travel.Booking.PastTripsUnavailable","Travel.Booking.PaymentFailed","Travel.Booking.PriceUnavailable","Travel.Booking.ReadOnlyTrip","Travel.Booking.RefundIssued","Travel.Booking.RoomBadRequest","Travel.Booking.RoomNotBookable","Travel.Booking.RoomTaken","Travel.Booking.SignIn","Travel.Booking.SignInRequired","Travel.Booking.StaySignIn","Travel.Booking.StillPending","Travel.Booking.Unavailable"],
-  campos: ["destinationLabel","apiBase","bookingPath"],
+  campos: ["destinationLabel","apiBase","bookingPath","stay"],
   listas: {},
   selectores: [],
   ejemplo: {
     "culture": "es-CO",
-    "destinationLabel": "Hoteles SynergosLabs",
+    "destinationLabel": "Torre Bocagrande Beach Resort",
     "apiBase": "/api/booking",
-    "bookingPath": "directa"
+    "bookingPath": "directa",
+    "stay": "ctg-bocagrande"
   },
 };
 

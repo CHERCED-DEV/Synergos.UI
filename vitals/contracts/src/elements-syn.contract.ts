@@ -107,6 +107,7 @@ export interface SynBlogsSchema {
 
 /** elementSynBookingWizard — tier:module → tag:<synergos-booking-wizard> */
 export interface SynBookingWizardSchema {
+  readonly estadia?: string;
   readonly destinationLabel?: string;
   readonly integration?: string;
 }
