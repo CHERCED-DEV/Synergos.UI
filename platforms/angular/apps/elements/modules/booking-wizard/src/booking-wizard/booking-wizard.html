@@ -20,6 +20,33 @@
       [actions]="confirmationActions()"
       (action)="onConfirmationAction($event)"
     />
+  } @else if (miReserva(); as m) {
+    <!-- «Mi reserva» de la directa (?reserva={llave}, D-006-H2): la reserva del correo y, si se puede, cancelarla. -->
+    <syn-confirmation-shell
+      [config]="miReservaConfig()"
+      [reference]="m.reservationId"
+      [facts]="factsDeMiReserva()"
+    />
+    @if (avisoDeMiReserva()) {
+      <syn-live-region class="booking-wizard__notice" [message]="avisoDeMiReserva()" [visuallyHidden]="false" announceInitial />
+    }
+    @if (m.cancelacion.puede) {
+      @if (confirmandoCancelacion()) {
+        <div class="booking-wizard__panel booking-wizard__cancelacion" role="group" [attr.aria-label]="textoCancelarMiReserva">
+          <p class="booking-wizard__notice">{{ resumenDeLaCancelacion() }}</p>
+          <div class="booking-wizard__acciones">
+            <syn-button [label]="textoSiCancelar" variant="danger" size="md" [loading]="cancelando()" (pressed)="cancelarMiReserva()" />
+            <syn-button [label]="textoNoCancelar" variant="outline" size="md" [disabled]="cancelando()" (pressed)="confirmandoCancelacion.set(false)" />
+          </div>
+        </div>
+      } @else {
+        <div class="booking-wizard__acciones">
+          <syn-button [label]="textoCancelarMiReserva" variant="outline" size="md" (pressed)="confirmandoCancelacion.set(true)" />
+        </div>
+      }
+    } @else if (m.cancelacion.motivo) {
+      <p class="booking-wizard__notice">{{ m.cancelacion.motivo }}</p>
+    }
   } @else if (sinCoordinador()) {
     <!-- Por la puerta sin coordinador no se reserva, y nunca se cae a la directa: se dice, sin tocar la red. -->
     <p class="booking-wizard__error">{{ textoNoDisponible }}</p>
@@ -35,6 +62,10 @@
     }
     @if (avisoDeLaEstadia()) {
       <syn-live-region class="booking-wizard__notice" [message]="avisoDeLaEstadia()" [visuallyHidden]="false" announceInitial />
+    }
+    @if (avisoDeMiReserva()) {
+      <!-- La llave de «Mi reserva» no abrió nada (D-006-H2): se dice, y el asistente sigue a mano para reservar. -->
+      <syn-live-region class="booking-wizard__notice" [message]="avisoDeMiReserva()" [visuallyHidden]="false" announceInitial />
     }
     <!-- La estadía abierta por la puerta y sin confirmar (defecto 3): soltarla es de quien reserva. -->
     @if (estadiaPendienteId()) {

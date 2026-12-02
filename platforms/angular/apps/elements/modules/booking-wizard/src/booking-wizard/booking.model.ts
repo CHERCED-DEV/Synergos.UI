@@ -96,3 +96,33 @@ export interface BookingSelection {
   readonly offer: BookingOffer;
   readonly currency: string;
 }
+
+/**
+ * «Mi reserva» de la directa (D-006-H2): lo que el servidor dice de la reserva que abre la llave del correo, y si se
+ * puede cancelar HOY con lo que se devolvería —antes de cancelar, no después—.
+ */
+export interface MiReservaCancelacion {
+  readonly puede: boolean;
+  readonly reembolsable: boolean;
+  readonly politica: string;
+  readonly devueltoFormateado: string;
+  readonly retenidoFormateado: string;
+  /** Por qué no se puede cancelar, dicho por el servidor; vacío si se puede. */
+  readonly motivo: string;
+}
+
+export interface MiReserva {
+  readonly reservationId: string;
+  readonly status: string;
+  readonly stayName: string;
+  readonly checkIn: string;
+  readonly checkOut: string;
+  readonly totalPriceFormatted: string;
+  readonly cancelacion: MiReservaCancelacion;
+}
+
+/** Lo que contestó la cancelación: cómo quedó y cuánto se devuelve. */
+export interface MiReservaCancelada {
+  readonly status: string;
+  readonly devueltoFormateado: string;
+}

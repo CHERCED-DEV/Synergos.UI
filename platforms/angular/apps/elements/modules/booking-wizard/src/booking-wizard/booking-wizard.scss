@@ -53,11 +53,24 @@
     font-size: syn.$font-size-sm;
   }
 
+  &__notice {
+    margin: 0;
+    color: var(--bw-text);
+    font-size: syn.$font-size-sm;
+  }
+
   // ─── Panels ───────────────────────────────────────────────────────────────
   &__panel {
     display: flex;
     flex-direction: column;
     gap: syn.$space-md;
+  }
+
+  // «Mi reserva» (D-006-H2): confirmar o no la cancelación, lado a lado y envolviendo en móvil.
+  &__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: syn.$space-2;
   }
 
   &__destination {
