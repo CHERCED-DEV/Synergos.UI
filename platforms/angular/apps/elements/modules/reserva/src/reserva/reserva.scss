@@ -147,6 +147,11 @@
   font-size: 1.1rem;
 }
 
+.sg-reserva__cancelar {
+  display: grid;
+  gap: 0.5rem;
+}
+
 .sg-reserva__acciones {
   display: flex;
   flex-wrap: wrap;

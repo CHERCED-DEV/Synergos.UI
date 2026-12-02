@@ -10,6 +10,7 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { HostIdentityService } from '@synergos/core';
 import {
   coerceStringEnumInput,
@@ -17,6 +18,7 @@ import {
   createConfigInputTransform,
   omitUndefinedProperties,
   resolveConfigValue,
+  ButtonComponent,
   SelectComponent,
   type SelectOption,
 } from '@synergos/shared';
@@ -67,6 +69,14 @@ import {
   type ReservaAsentada,
   type ReservaLeida,
 } from './reserva.strategy';
+import {
+  cancelableHasta,
+  cancelarConfirmada,
+  hayCancelacion,
+  misCancelaciones,
+  sePuedeCancelar,
+  type CancelacionLeida,
+} from './reserva.cancelacion';
 
 /**
  * El `config` que manda el CMS tiene la forma de `ReservaProps`, GENERADO del record C# (ADR 0135):
@@ -94,7 +104,20 @@ function servicioSaneado(valor: unknown): ServicioReservable | undefined {
   if (!id || !nombre || duracion <= 0 || dias.length === 0 || desde === null || hasta === null || desde >= hasta) {
     return undefined;
   }
-  return { id, nombre, duracionMinutos: duracion, dias, abre: abre as string, cierra: cierra as string };
+  // Sin un plazo que se lea, `NaN`: nunca se ofrece cancelar en línea, porque no se sabe lo que la agenda dejará (D-011-R2).
+  const plazo =
+    typeof v.plazoCancelacionHoras === 'number' && Number.isInteger(v.plazoCancelacionHoras) && v.plazoCancelacionHoras >= 0
+      ? v.plazoCancelacionHoras
+      : Number.NaN;
+  return {
+    id,
+    nombre,
+    duracionMinutos: duracion,
+    dias,
+    abre: abre as string,
+    cierra: cierra as string,
+    plazoCancelacionHoras: plazo,
+  };
 }
 
 /** Los servicios que el bloque ofrece, cada uno saneado; los incompletos no se ofrecen. Sin ninguno, `undefined`. */
@@ -234,6 +257,15 @@ function textosDeReserva() {
     sinReservas: t('Booking.Slot.NoBookings', 'Todavía no tienes reservas.'),
     proximas: t('Booking.Slot.Upcoming', 'Próximas'),
     pasadas: t('Booking.Slot.PastBookings', 'Pasadas'),
+    cancelableHasta: t('Booking.Slot.CancelUntil', 'Puedes cancelarla en línea, y te devolvemos todo, hasta el'),
+    preguntaCancelar: t('Booking.Slot.CancelQuestion', '¿Cancelar esta reserva?'),
+    seDevuelve: t('Booking.Slot.RefundAll', 'Te devolvemos'),
+    sinCobro: t('Booking.Slot.NothingCharged', 'No se cobró nada.'),
+    siCancelar: t('Booking.Slot.CancelYes', 'Sí, cancelar'),
+    volver: t('Booking.Slot.Back', 'Volver'),
+    canceladaHecha: t('Booking.Slot.CancelledDone', 'Reserva cancelada.'),
+    devuelto: t('Booking.Slot.Refunded', 'Te devolvemos al mismo medio de pago'),
+    estadoCancelada: t('Booking.Slot.States.Cancelled', 'Cancelada'),
     estados: {
       Running: t('Booking.Slot.States.Running', 'Apartada, sin confirmar'),
       Completed: t('Booking.Slot.States.Completed', 'Confirmada'),
@@ -284,6 +316,8 @@ function rechazosDeReserva(): {
       'payments.capture_failed': pago,
       'flow.busy': ocupada,
       'reservas.compensation_in_flight': ocupada,
+      'booking.cancellation_too_late': t('Booking.Slot.Errors.TooLate', 'Ya no se cancela en línea: el plazo de este servicio venció.'),
+      'booking.already_cancelled': t('Booking.Slot.Errors.AlreadyCancelled', 'Esta reserva ya estaba cancelada.'),
     },
     porClase: {
       sesion: t('Booking.Slot.SignIn', 'Inicia sesión para reservar'),
@@ -360,7 +394,7 @@ function consumirReservaDelEnlace(): void {
   standalone: true,
   templateUrl: './reserva.html',
   styleUrl: './reserva.scss',
-  imports: [SelectComponent],
+  imports: [ButtonComponent, NgTemplateOutlet, SelectComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'sg-reserva' },
 })
@@ -448,6 +482,12 @@ export class ReservaElementComponent implements OnInit {
   readonly lectura = signal<Lectura>({ estado: 'sin-lectura' });
   #lecturaEnCurso = 0;
   readonly mias = signal<Mias>({ estado: 'cerrado' });
+  /** Las cancelaciones completadas de quien reservó, por la reserva que cancela cada una (D-011-R2). */
+  readonly cancelaciones = signal<ReadonlyMap<string, CancelacionLeida>>(new Map());
+  /** La reserva confirmada que se está por cancelar: se pregunta antes, con lo que se devuelve. */
+  readonly porCancelar = signal<string | null>(null);
+  /** Si la vista puso el coordinador de la cancelación: sin él no se ofrece cancelar (degradar por ausencia). */
+  readonly conCancelacion = signal(false);
 
   /** La reserva del enlace del aviso, ya fuera de la URL: sólo el login la devuelve al volver. */
   #reservaDelEnlace = '';
@@ -547,6 +587,7 @@ export class ReservaElementComponent implements OnInit {
       this.noDisponible.set(true);
       return;
     }
+    this.conCancelacion.set(hayCancelacion(this.#host));
 
     const delEnlace = reservaDelEnlace();
     consumirReservaDelEnlace();
@@ -782,6 +823,7 @@ export class ReservaElementComponent implements OnInit {
     const r = await misReservas(this.#host);
     if (r.ok) {
       this.mias.set({ estado: 'ok', pagina: r.valor });
+      void this.#cargarCancelaciones();
       return;
     }
     if (clasificarRechazo(r.rechazo) === 'sesion') {
@@ -801,6 +843,95 @@ export class ReservaElementComponent implements OnInit {
     if (!this.esRetomable(r)) return;
     this.mias.set({ estado: 'cerrado' });
     void this.revisar(r.id);
+  }
+
+  /** El plazo de la ficha del servicio de `r`, si este bloque lo ofrece; `null` si no se sabe. */
+  plazoDe(r: ReservaLeida): number | null {
+    const plazo = this.ofrecidos().find((s) => s.id === r.servicio)?.plazoCancelacionHoras;
+    return typeof plazo === 'number' && Number.isFinite(plazo) ? plazo : null;
+  }
+
+  /**
+   * Si se ofrece cancelar `r` en línea: confirmada, sin cancelar, con el coordinador de la cancelación y dentro del plazo de
+   * su ficha, con la misma regla que la agenda. Sin plazo conocido no se ofrece: la pantalla no promete lo que no sabe.
+   */
+  cancelableEnLinea(r: ReservaLeida): boolean {
+    const plazo = this.plazoDe(r);
+    return (
+      this.conCancelacion() &&
+      r.estado === 'Completed' &&
+      !this.cancelaciones().has(r.id) &&
+      r.ventana !== null &&
+      plazo !== null &&
+      sePuedeCancelar(r.ventana.start, plazo, this.#reloj())
+    );
+  }
+
+  /** Hasta cuándo se cancela `r` en línea, en la hora del sitio; `''` sin plazo o sin zona. */
+  hastaCuando(r: ReservaLeida): string {
+    const plazo = this.plazoDe(r);
+    const zona = this.zona();
+    if (plazo === null || !zona || !r.ventana) return '';
+    const limite = cancelableHasta(r.ventana.start, plazo);
+    if (!Number.isFinite(limite)) return '';
+    return new Intl.DateTimeFormat(this.#locale, {
+      timeZone: zona,
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(limite);
+  }
+
+  /** «Puedes cancelarla en línea… hasta el {día y hora}.», o `''` si no se sabe hasta cuándo. */
+  plazoDeCancelar(r: ReservaLeida): string {
+    const hasta = this.hastaCuando(r);
+    return hasta ? `${this.txt.cancelableHasta} ${hasta}.` : '';
+  }
+
+  /** Lo que se pregunta antes de cancelar `r`, con lo que se devuelve: todo lo cobrado, o nada si no se cobró. */
+  preguntaDe(r: ReservaLeida): string {
+    return r.total && r.total.amount > 0
+      ? `${this.txt.preguntaCancelar} ${this.txt.seDevuelve} ${this.plata(r.total)}.`
+      : `${this.txt.preguntaCancelar} ${this.txt.sinCobro}`;
+  }
+
+  /** El estado de `r` como se lee: «Cancelada» si se canceló por la puerta, aunque la reserva quedó completada. */
+  estadoDe(r: ReservaLeida): string {
+    return this.cancelaciones().has(r.id) ? this.txt.estadoCancelada : this.estadoLegible(r.estado);
+  }
+
+  /** Cancela la reserva confirmada `r` (ya preguntado): lo que se devuelve lo dice el servidor, no la pantalla. */
+  async confirmarCancelacion(r: ReservaLeida): Promise<void> {
+    if (this.ocupado() || !this.cancelableEnLinea(r)) return;
+    this.ocupado.set(true);
+    try {
+      const c = await cancelarConfirmada(this.#host, r.id);
+      if (c.ok) {
+        this.cancelaciones.update((m) => new Map(m).set(r.id, c.valor));
+        const total = c.valor.total;
+        this.aviso.set(
+          total && total.amount > 0
+            ? `${this.txt.canceladaHecha} ${this.txt.devuelto} ${this.plata(total)}.`
+            : `${this.txt.canceladaHecha} ${this.txt.sinCobro}`,
+        );
+      } else if (clasificarRechazo(c.rechazo) === 'sesion') {
+        this.sesionRequerida.set(true);
+      } else {
+        this.aviso.set(this.#mensaje(c.rechazo));
+      }
+    } finally {
+      this.porCancelar.set(null);
+      this.ocupado.set(false);
+    }
+  }
+
+  async #cargarCancelaciones(): Promise<void> {
+    if (!this.conCancelacion()) return;
+    const r = await misCancelaciones(this.#host);
+    if (r.ok) this.cancelaciones.set(r.valor);
   }
 
   estadoLegible(estado: string): string {
@@ -843,6 +974,7 @@ export class ReservaElementComponent implements OnInit {
         if (servicio) olvidarPendiente(servicio.id);
         this.paso.set({ tipo: 'confirmada', reserva });
         this.aviso.set(this.txt.confirmada);
+        void this.#cargarCancelaciones();
         return;
       case 'Running':
         if (servicio && reserva.ventana) {

@@ -144,7 +144,14 @@
             <span>{{ txt.total }}</span> <strong>{{ plata(total) }}</strong>
           </p>
         }
-        <p class="sg-reserva__nota">{{ txt.conElNegocio }}</p>
+        @if (cancelaciones().has(r.id)) {
+          <p class="sg-reserva__nota">{{ txt.estadoCancelada }}</p>
+        } @else if (cancelableEnLinea(r)) {
+          <p class="sg-reserva__nota">{{ plazoDeCancelar(r) }}</p>
+          <ng-container *ngTemplateOutlet="cancelarLaConfirmada; context: { $implicit: r }" />
+        } @else {
+          <p class="sg-reserva__nota">{{ txt.conElNegocio }}</p>
+        }
       </section>
     }
   }
@@ -173,13 +180,16 @@
               @for (r of grupo.reservas; track r.id) {
                 <li class="sg-reserva__item">
                   <span class="sg-reserva__meta">{{ franja(r.ventana) }}</span>
-                  <span class="sg-reserva__estado">{{ estadoLegible(r.estado) }}</span>
+                  <span class="sg-reserva__estado">{{ estadoDe(r) }}</span>
                   <span class="sg-reserva__meta">{{ txt.numero }} {{ r.numero }}</span>
                   @if (r.total; as total) {
                     <span class="sg-reserva__meta">{{ plata(total) }}</span>
                   }
                   @if (esRetomable(r)) {
                     <button type="button" class="sg-reserva__secundario" (click)="retomar(r)">{{ txt.revisar }}</button>
+                  }
+                  @if (cancelableEnLinea(r)) {
+                    <ng-container *ngTemplateOutlet="cancelarLaConfirmada; context: { $implicit: r }" />
                   }
                 </li>
               }
@@ -190,3 +200,17 @@
     }
   </section>
 }
+
+<ng-template #cancelarLaConfirmada let-r>
+  @if (porCancelar() === r.id) {
+    <div class="sg-reserva__cancelar" role="group" [attr.aria-label]="txt.preguntaCancelar">
+      <p class="sg-reserva__nota">{{ preguntaDe(r) }}</p>
+      <div class="sg-reserva__acciones">
+        <syn-button variant="danger" [label]="txt.siCancelar" [disabled]="ocupado()" [loading]="ocupado()" (pressed)="confirmarCancelacion(r)" />
+        <syn-button variant="ghost" [label]="txt.volver" [disabled]="ocupado()" (pressed)="porCancelar.set(null)" />
+      </div>
+    </div>
+  } @else {
+    <syn-button variant="outline" size="sm" [label]="txt.cancelar" [disabled]="ocupado()" (pressed)="porCancelar.set(r.id)" />
+  }
+</ng-template>
