@@ -67,6 +67,11 @@ export interface Author {
    * sigue, pero no recibe mensajes directos. Ausente, un miembro o la semilla.
    */
   readonly editorial?: boolean;
+  /**
+   * Quien firma no tiene perfil en la red (D-VERT-2.4c): el instructor de una lección. La tarjeta muestra su nombre sin
+   * enlazar un perfil que no existe. Ausente, lo tiene o el servidor no lo dijo.
+   */
+  readonly sinPerfil?: boolean;
 }
 
 /** Aggregates shown on the profile header. */

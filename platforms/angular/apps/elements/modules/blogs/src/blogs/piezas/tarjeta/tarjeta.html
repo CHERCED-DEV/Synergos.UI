@@ -7,16 +7,21 @@
         {{ post.author.displayName }}
         @if (post.author.verified) {<span class="blogs__verified" aria-label="Verificada"><sg-blogs-verificada /></span>}
       </span>
-      <span class="blogs__post-handle">&#64;{{ post.author.handle }}</span>
+      @if (!post.author.sinPerfil) {<span class="blogs__post-handle">&#64;{{ post.author.handle }}</span>}
     </span>
   </span>
 </ng-template>
 <article class="blogs__post" [class.blogs__post--detail]="detalle()">
   <header class="blogs__post-head">
-    <!-- El autor enlaza su perfil; el de un artículo del CMS también tiene uno desde la vuelta de valor (antes no enlazaba). -->
-    <syn-button class="blogs__post-author-open" variant="plain" [href]="navegacion.urlDe('profile', post.author.handle)" (pressed)="navegacion.alPulsar('profile', post.author.handle)">
+    <!-- El autor enlaza su perfil; el de un artículo del CMS también tiene uno desde la vuelta de valor (antes no enlazaba).
+         Quien no tiene perfil en la red (el instructor de una lección) sale con su nombre y sin enlace (D-VERT-2.4c). -->
+    @if (post.author.sinPerfil) {
       <ng-container [ngTemplateOutlet]="quien" />
-    </syn-button>
+    } @else {
+      <syn-button class="blogs__post-author-open" variant="plain" [href]="navegacion.urlDe('profile', post.author.handle)" (pressed)="navegacion.alPulsar('profile', post.author.handle)">
+        <ng-container [ngTemplateOutlet]="quien" />
+      </syn-button>
+    }
     <span class="blogs__meta-time" [attr.title]="post.createdAtUtc">{{ presentacion.relativeTime(post.createdAtUtc) }}</span>
   </header>
 

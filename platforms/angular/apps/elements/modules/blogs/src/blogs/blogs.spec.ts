@@ -2009,6 +2009,34 @@ describe('BlogsElementComponent', () => {
       expect(host.querySelector('sg-blogs-tarjeta .blogs__post-body a')).toBeNull();
     });
 
+    it('la lección de un instructor sin perfil en la red muestra su nombre sin enlazar un perfil que no existe', async () => {
+      // D-VERT-2.4c: el enlace llevaba a un perfil que contestaba 404. El servidor dice si quien firma tiene perfil.
+      bordeGenerico({
+        '/api/blogs/feed': {
+          posts: [
+            postDeServidor({
+              id: 'leccion-1',
+              objectKind: 'lesson',
+              author: { id: 'ins-elena-restrepo', handle: 'ins-elena-restrepo', displayName: 'Elena Restrepo', hasProfile: false },
+              body: 'Las dependencias apuntan hacia adentro.',
+            }),
+            postDeServidor({ id: 'srv-2', author: { id: 'a-1', handle: 'camila', displayName: 'Camila Restrepo', hasProfile: true } }),
+          ],
+          nextCursor: null,
+        },
+      });
+      await createComponent('', CON_LECTURAS);
+      await flushMicrotasks();
+      fixture.detectChanges();
+
+      const [leccion, publicacion] = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('sg-blogs-tarjeta'));
+      expect(leccion?.querySelector('.blogs__post-name')?.textContent?.trim()).toBe('Elena Restrepo');
+      expect(leccion?.querySelector('.blogs__post-author-open')).toBeNull();
+      expect(leccion?.querySelector('.blogs__post-handle')).toBeNull();
+      expect(publicacion?.querySelector('.blogs__post-author-open')).not.toBeNull();
+      expect(publicacion?.querySelector('.blogs__post-handle')?.textContent?.trim()).toBe('@camila');
+    });
+
     it('Explorar por etiqueta lee el catálogo de la red y pinta cada publicación como la interina', async () => {
       const fetchMock = bordeGenerico({
         [`${LECTURAS}/catalogo`]: {
