@@ -204,6 +204,12 @@ export const EXCEPCIONES = {
   // de cotizar sin sesión y, en la ficha, el precio por día y la garantía. El margen, el ~5 %.
   alquiler: { techo: 100 * KB, razon: 'vertical completa: catálogo, renta por la puerta, mis alquileres, la cara del personal y, desde C7 (2026-11-15), entrar desde el aviso de cotizar y el precio y la garantía en la ficha. 94,7 KB medidos el 2026-11-15' },
   'product-detail': { techo: 104 * KB, razon: 'ficha con galería, variantes y motor de precio' },
+  // Entra el 2026-12-02 (011-booking-reserva, D-011-R2, decisión (a) del director): reserva dejó de ser un elemento y es
+  // una app —reservar con la franja y el cobro por la puerta, «Mis reservas» y cancelar con el plazo de la ficha—. 76,2 KB
+  // medidos con build --solo=reserva (78 066 B), contra los 68,6 KB (70 287 B) de la 0.1.15 de la vuelta 1: +7,6 KB que
+  // son la cancelación (su dominio, el envoltorio generado de reservas.cancelacion, la pregunta con lo que se devuelve y
+  // el átomo syn-button en vez de controles a mano). Sin shells. El margen, el ~8 % de la regla de arriba.
+  reserva: { techo: 82 * KB, razon: 'app de reserva: la franja y el cobro por la puerta, «Mis reservas» y cancelar con el plazo de la ficha. 76,2 KB medidos el 2026-12-02' },
 };
 
 /**
