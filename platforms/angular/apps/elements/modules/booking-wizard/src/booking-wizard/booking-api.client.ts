@@ -141,11 +141,14 @@ export class BookingApiClient {
     checkOut: string,
     rooms: readonly BookingRoom[],
     currency: string,
+    stay?: string,
   ): Promise<readonly BookingOffer[]> {
     const data = await this.post(apiBase, `${apiBase}/search`, {
       checkIn,
       checkOut,
       rooms: rooms.map((room) => ({ adults: room.adults, childAges: [...room.childAges] })),
+      // Sólo las habitaciones de esa estadía (D-006-H1): lo filtra el servidor.
+      ...(stay ? { stay } : {}),
     });
     return normalizeOffers(data, currency);
   }

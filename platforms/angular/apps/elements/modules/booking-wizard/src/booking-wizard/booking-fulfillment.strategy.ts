@@ -64,6 +64,8 @@ interface BookingSearchCriteria {
   readonly checkIn: string;
   readonly checkOut: string;
   readonly rooms: readonly BookingRoom[];
+  /** La estadía del catálogo cuyas habitaciones se buscan (D-006-H1); sin ella, todas. */
+  readonly stay?: string;
 }
 
 /**
@@ -98,6 +100,7 @@ export class BookingFulfillmentStrategy extends FulfillmentStrategyBase {
       criteria.checkOut ?? '',
       rooms,
       currency,
+      criteria.stay,
     );
     return offers.map((offer) => ({
       productRef: offer.offerId,

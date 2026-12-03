@@ -8,6 +8,7 @@ import {
   type ResultadoDelFlujo,
 } from '@synergos/vitals-core';
 import { RESERVA_RELOJ, ReservaElementComponent, sanitizeReservaConfig, servicioDelEnlace } from './reserva';
+import { cancelableHasta, sePuedeCancelar } from './reserva.cancelacion';
 import { leerPendiente } from './reserva.strategy';
 import { asentar } from '../../../../../../tools/asentar';
 
@@ -30,6 +31,7 @@ const SERVICIO = {
   dias: ['Monday', 'Wednesday', 'Friday'],
   abre: '08:00',
   cierra: '18:00',
+  plazoCancelacionHoras: 24,
 };
 
 const CONFIG = {
@@ -124,13 +126,20 @@ describe('<synergos-reserva>', () => {
   /** Monta el elemento como lo coloca el CMS: dentro de su `<synergos-flujo>`, con un miembro. */
   async function montar(
     config: Record<string, unknown> = CONFIG,
-    opciones: { readonly guion?: ReturnType<typeof puerta>; readonly coordinador?: boolean; readonly bridge?: unknown } = {},
+    opciones: {
+      readonly guion?: ReturnType<typeof puerta>;
+      readonly coordinador?: boolean;
+      readonly bridge?: unknown;
+      /** La puerta de `reservas.cancelacion`: con ella, la vista anida su coordinador (D-011-R2). */
+      readonly cancelacion?: ReturnType<typeof puerta>;
+      readonly reloj?: number;
+    } = {},
   ): Promise<void> {
     const bridge = 'bridge' in opciones ? opciones.bridge : MIEMBRO;
     if (bridge !== undefined) (window as { synergos?: unknown }).synergos = bridge;
     await TestBed.configureTestingModule({
       imports: [ReservaElementComponent],
-      providers: [provideZonelessChangeDetection(), { provide: RESERVA_RELOJ, useValue: () => AHORA }],
+      providers: [provideZonelessChangeDetection(), { provide: RESERVA_RELOJ, useValue: () => opciones.reloj ?? AHORA }],
     }).compileComponents();
     fixture = TestBed.createComponent(ReservaElementComponent);
     component = fixture.componentInstance;
@@ -139,7 +148,15 @@ describe('<synergos-reserva>', () => {
       flujo.setAttribute('flujo', 'reservas.servicio');
       flujo.enviar = (opciones.guion ?? puerta({})).enviar;
       document.body.appendChild(flujo);
-      flujo.appendChild(fixture.nativeElement as HTMLElement);
+      if (opciones.cancelacion) {
+        const cancelacion = document.createElement('synergos-flujo') as CoordinadorDelFlujo;
+        cancelacion.setAttribute('flujo', 'reservas.cancelacion');
+        cancelacion.enviar = opciones.cancelacion.enviar;
+        flujo.appendChild(cancelacion);
+        cancelacion.appendChild(fixture.nativeElement as HTMLElement);
+      } else {
+        flujo.appendChild(fixture.nativeElement as HTMLElement);
+      }
     }
     fixture.componentRef.setInput('config', config);
     fixture.detectChanges();
@@ -556,6 +573,159 @@ describe('<synergos-reserva>', () => {
     TestBed.resetTestingModule();
     await montar(CONFIG, { guion: puerta({}), bridge: { member: null } });
     expect(host().querySelector('.sg-reserva__mias')).toBeNull();
+  });
+
+  // ── Cancelar una confirmada (D-011-R2, política B: hasta el plazo de la ficha, todo) ──────
+
+  /** El límite del masaje confirmado el miércoles a las 10:00 en Bogotá: 24 h antes, el martes a las 10:00. */
+  const LIMITE = Date.parse(VENTANA.start) - 24 * 3_600_000;
+
+  function cancelada(extra: Record<string, unknown> = {}) {
+    return {
+      id: 'cx-1',
+      flujo: 'reservas.cancelacion',
+      numero: 'C-0001',
+      estado: 'Completed',
+      datos: { reserva: 'rs-1', total: TOTAL },
+      compensacionesPendientes: 0,
+      error: null,
+      deshaciendo: false,
+      ...extra,
+    };
+  }
+
+  const SIN_CANCELACIONES: Respondedor = () => ok({ items: [], total: 0, offset: 0, hasMore: false });
+
+  /** Llega por el enlace del aviso a una reserva confirmada (`?reserva=rs-1`). */
+  async function confirmada(
+    opciones: { readonly cancelacion?: ReturnType<typeof puerta>; readonly config?: Record<string, unknown>; readonly reloj?: number } = {},
+  ): Promise<void> {
+    window.history.replaceState(null, '', '/booking/reservar/?reserva=rs-1');
+    await montar(opciones.config ?? CONFIG, {
+      guion: puerta({ consultar: () => ok(respuesta('Completed')) }),
+      cancelacion: opciones.cancelacion,
+      reloj: opciones.reloj,
+    });
+    await pintar();
+  }
+
+  const botones = (selector: string): HTMLButtonElement[] => Array.from(host().querySelectorAll<HTMLButtonElement>(`${selector} syn-button button`));
+
+  it('confirmada y dentro del plazo de su ficha: dice hasta cuándo, pregunta con lo que devuelve y cancela por la puerta', async () => {
+    const cancelacion = puerta({ listar: SIN_CANCELACIONES, abrir: () => ok(cancelada()) });
+    await confirmada({ cancelacion });
+
+    expect(component.pantalla()).toBe('confirmada');
+    expect(texto('.sg-reserva__comprobante')).toContain('Puedes cancelarla en línea, y te devolvemos todo, hasta el');
+    expect(texto('.sg-reserva__comprobante')).toContain('20 de octubre');
+    expect(texto('.sg-reserva__comprobante')).not.toContain('contacta al negocio');
+
+    botones('.sg-reserva__comprobante')[0]!.click();
+    await pintar();
+    expect(texto('.sg-reserva__cancelar')).toContain('¿Cancelar esta reserva? Te devolvemos');
+    expect(texto('.sg-reserva__cancelar')).toContain('140.000');
+    expect(cancelacion.de('abrir')).toHaveLength(0);
+
+    botones('.sg-reserva__cancelar')[0]!.click();
+    await pintar();
+
+    const abrir = cancelacion.de('abrir');
+    expect(abrir).toHaveLength(1);
+    expect(abrir[0]!.url).toBe('/api/flujos/reservas.cancelacion/abrir');
+    expect(JSON.parse(abrir[0]!.cuerpo ?? '{}')).toEqual({ reserva: 'rs-1' });
+    expect(abrir[0]!.cabeceras['Idempotency-Key']).toBe('cancelacion:rs-1');
+    expect(aviso()).toContain('Reserva cancelada. Te devolvemos al mismo medio de pago');
+    expect(texto('.sg-reserva__comprobante')).toContain('Cancelada');
+    expect(botones('.sg-reserva__comprobante')).toHaveLength(0);
+  });
+
+  it('volver no cancela nada; y la reserva gratis dice que no se cobró nada', async () => {
+    const cancelacion = puerta({ listar: SIN_CANCELACIONES });
+    window.history.replaceState(null, '', '/booking/reservar/?reserva=rs-1');
+    await montar(CONFIG, {
+      guion: puerta({ consultar: () => ok(respuesta('Completed', { datos: { servicio: { kind: 'reservas.servicio', id: SERVICIO.id }, ventana: VENTANA, total: { amount: 0, currency: 'COP' } } })) }),
+      cancelacion,
+    });
+    await pintar();
+
+    botones('.sg-reserva__comprobante')[0]!.click();
+    await pintar();
+    expect(texto('.sg-reserva__cancelar')).toContain('¿Cancelar esta reserva? No se cobró nada.');
+    botones('.sg-reserva__cancelar')[1]!.click();
+    await pintar();
+
+    expect(host().querySelector('.sg-reserva__cancelar')).toBeNull();
+    expect(cancelacion.de('abrir')).toHaveLength(0);
+  });
+
+  it('pasado el plazo, sin el coordinador de la cancelación o sin plazo conocido no se ofrece: dice que se contacte al negocio', async () => {
+    await confirmada({ cancelacion: puerta({ listar: SIN_CANCELACIONES }), reloj: LIMITE + 60_000 });
+    expect(texto('.sg-reserva__comprobante')).toContain('contacta al negocio');
+    expect(botones('.sg-reserva__comprobante')).toHaveLength(0);
+    TestBed.resetTestingModule();
+    document.querySelectorAll('synergos-flujo').forEach((flujo) => flujo.remove());
+
+    await confirmada();
+    expect(texto('.sg-reserva__comprobante')).toContain('contacta al negocio');
+    expect(botones('.sg-reserva__comprobante')).toHaveLength(0);
+    TestBed.resetTestingModule();
+    document.querySelectorAll('synergos-flujo').forEach((flujo) => flujo.remove());
+
+    const { plazoCancelacionHoras: _sinPlazo, ...sinPlazo } = SERVICIO;
+    await confirmada({ cancelacion: puerta({ listar: SIN_CANCELACIONES }), config: { ...CONFIG, servicio: sinPlazo } });
+    expect(texto('.sg-reserva__comprobante')).toContain('contacta al negocio');
+    expect(botones('.sg-reserva__comprobante')).toHaveLength(0);
+  });
+
+  it('justo en el límite todavía se ofrece, como en la agenda (ahora ≤ inicio − plazo)', async () => {
+    await confirmada({ cancelacion: puerta({ listar: SIN_CANCELACIONES }), reloj: LIMITE });
+    expect(botones('.sg-reserva__comprobante')).toHaveLength(1);
+  });
+
+  it('la regla del plazo es la de la agenda: hasta el inicio menos el plazo; sin plazo que se lea, nunca', () => {
+    expect(sePuedeCancelar(VENTANA.start, 24, LIMITE)).toBe(true);
+    expect(sePuedeCancelar(VENTANA.start, 24, LIMITE + 1)).toBe(false);
+    expect(sePuedeCancelar(VENTANA.start, Number.NaN, AHORA)).toBe(false);
+    expect(cancelableHasta(VENTANA.start, 0)).toBe(Date.parse(VENTANA.start));
+    expect(sanitizeReservaConfig({ servicio: SERVICIO } as never).servicio?.plazoCancelacionHoras).toBe(24);
+    expect(sanitizeReservaConfig({ servicio: { ...SERVICIO, plazoCancelacionHoras: -1 } } as never).servicio?.plazoCancelacionHoras).toBeNaN();
+  });
+
+  it('si la agenda dice que ya es tarde, lo dice con su nombre y no afirma que canceló', async () => {
+    const cancelacion = puerta({ listar: SIN_CANCELACIONES, abrir: () => no('booking.cancellation_too_late', 409) });
+    await confirmada({ cancelacion });
+
+    botones('.sg-reserva__comprobante')[0]!.click();
+    await pintar();
+    botones('.sg-reserva__cancelar')[0]!.click();
+    await pintar();
+
+    expect(aviso()).toBe('Ya no se cancela en línea: el plazo de este servicio venció.');
+    expect(texto('.sg-reserva__comprobante')).not.toContain('Cancelada');
+  });
+
+  it('en mis reservas la confirmada se cancela desde la lista, y la ya cancelada se lee «Cancelada» sin ofrecerlo', async () => {
+    const guion = puerta({
+      listar: () =>
+        ok({
+          items: [respuesta('Completed', { id: 'rs-1', numero: 'R-0001' }), respuesta('Completed', { id: 'rs-4', numero: 'R-0004' })],
+          total: 2,
+          offset: 0,
+          hasMore: false,
+        }),
+    });
+    const cancelacion = puerta({
+      listar: () => ok({ items: [cancelada({ id: 'cx-4', datos: { reserva: 'rs-4', total: TOTAL } })], total: 1, offset: 0, hasMore: false }),
+    });
+    await montar(CONFIG, { guion, cancelacion });
+
+    await component.verMisReservas();
+    await pintar();
+
+    expect(Array.from(host().querySelectorAll('.sg-reserva__estado'), (e) => e.textContent?.trim())).toEqual(['Confirmada', 'Cancelada']);
+    const items = host().querySelectorAll('.sg-reserva__item');
+    expect(items[0]!.querySelectorAll('syn-button')).toHaveLength(1);
+    expect(items[1]!.querySelectorAll('syn-button')).toHaveLength(0);
   });
 
   // ── «Reservar»: varios servicios, el de entrada y sin la puerta (D-011-R1) ──────

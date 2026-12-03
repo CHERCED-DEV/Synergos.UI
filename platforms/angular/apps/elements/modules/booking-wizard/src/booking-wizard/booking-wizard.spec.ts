@@ -235,6 +235,21 @@ describe('BookingWizardElementComponent', () => {
     });
   });
 
+  // D-006-H1: el asistente de UNA estadía busca sólo sus habitaciones; el filtro lo hace el servidor con su slug.
+  it('con una estadía, la búsqueda lleva su slug; sin ella, no', async () => {
+    const conEstadia = stubFetch({ search: { offers: [SAMPLE_OFFER] } });
+    mount({ ...NEGOCIO_DEL_CMS, stay: ' ctg-bocagrande ' });
+    conFechas();
+    await avanzar();
+    expect(JSON.parse(String((conEstadia.mock.calls[0] as [string, RequestInit])[1].body)).stay).toBe('ctg-bocagrande');
+
+    const sinEstadia = stubFetch({ search: { offers: [SAMPLE_OFFER] } });
+    mount();
+    conFechas();
+    await avanzar();
+    expect(JSON.parse(String((sinEstadia.mock.calls[0] as [string, RequestInit])[1].body))).not.toHaveProperty('stay');
+  });
+
   // D-016-C23: el precio de la oferta es el total de la estadía, y cada tarjeta dice de cuántas noches.
   it('cada oferta dice de cuántas noches es su precio', async () => {
     stubFetch({ search: { offers: [SAMPLE_OFFER, OTRA_OFERTA] } });
