@@ -275,6 +275,22 @@ export interface AccordionProps {
   readonly allowMultiple?: boolean;
 }
 
+/** <synergos-agenda> · funcionalidad · diccionario: Booking.Agenda */
+export interface AgendaProps {
+  /** contenido */
+  readonly heading?: string;
+  /** contenido */
+  readonly subheading?: string;
+  /** contenido */
+  readonly servicios?: readonly ServicioReservable[];
+  /** negocio */
+  readonly camino: string;
+  /** negocio */
+  readonly zona: string;
+  /** sesion */
+  readonly acceso: string;
+}
+
 /** <synergos-alquiler> · funcionalidad · diccionario: Alquiler */
 export interface AlquilerProps {
   /** contenido */
@@ -906,6 +922,40 @@ export const ACCORDION_SYNHOST: ElementoSynHost<AccordionProps> = {
       }
     ],
     "allowMultiple": true
+  },
+};
+
+export const AGENDA_SYNHOST: ElementoSynHost<AgendaProps> = {
+  nombre: "agenda",
+  tipo: "funcionalidad",
+  record: "AgendaProps",
+  diccionario: ["Booking.Agenda"],
+  claves: ["Booking.Agenda.Bookings","Booking.Agenda.CancelledBooking","Booking.Agenda.CancelledCount","Booking.Agenda.Customer","Booking.Agenda.Defaults.Heading","Booking.Agenda.Empty","Booking.Agenda.Error","Booking.Agenda.Live","Booking.Agenda.Loading","Booking.Agenda.NewBooking","Booking.Agenda.Next","Booking.Agenda.NoName","Booking.Agenda.Occupancy","Booking.Agenda.OnlyStaff","Booking.Agenda.Previous","Booking.Agenda.Reconnecting","Booking.Agenda.Service","Booking.Agenda.SignIn","Booking.Agenda.States.Cancelled","Booking.Agenda.States.Confirmed","Booking.Agenda.Status","Booking.Agenda.Time","Booking.Agenda.Today","Booking.Agenda.Unavailable"],
+  campos: ["heading","subheading","servicios","camino","zona","acceso"],
+  listas: {"servicios":["id","nombre","duracionMinutos","dias","abre","cierra","plazoCancelacionHoras"]},
+  selectores: [],
+  ejemplo: {
+    "culture": "es-CO",
+    "heading": "Agenda del día",
+    "subheading": "Las reservas de hoy, al día",
+    "servicios": [
+      {
+        "id": "51e3c7f8-96f8-4458-a650-5adec6126174",
+        "nombre": "Masaje terapéutico · 60 min",
+        "duracionMinutos": 60,
+        "dias": [
+          "Monday",
+          "Wednesday",
+          "Friday"
+        ],
+        "abre": "08:00",
+        "cierra": "18:00",
+        "plazoCancelacionHoras": 24
+      }
+    ],
+    "camino": "no-disponible",
+    "zona": "America/Bogota",
+    "acceso": "sin-sesion"
   },
 };
 
@@ -3078,6 +3128,7 @@ export const VIDEO_PLAYER_SYNHOST: ElementoSynHost<VideoPlayerProps> = {
 export const ELEMENTOS_SYNHOST = [
   ACADEMY_SYNHOST,
   ACCORDION_SYNHOST,
+  AGENDA_SYNHOST,
   ALQUILER_SYNHOST,
   APP_LAUNCHER_SYNHOST,
   AUDIO_PLAYER_SYNHOST,

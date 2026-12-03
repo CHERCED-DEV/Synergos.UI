@@ -31,6 +31,13 @@ export interface SynAccordionSchema {
   readonly integration?: string;
 }
 
+/** elementSynAgenda — tier:module → tag:<synergos-agenda> */
+export interface SynAgendaSchema {
+  readonly heading?: string;
+  readonly subheading?: string;
+  readonly content?: string;
+}
+
 /** elementSynAlquiler — tier:module → tag:<synergos-alquiler> */
 export interface SynAlquilerSchema {
   readonly heading?: string;

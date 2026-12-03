@@ -23,6 +23,17 @@ export interface Rechazo {
   readonly transient: boolean;
 }
 
+export interface ReservasAgendaDetalle {
+  readonly flujo: string;
+  readonly datos: { readonly reservas: readonly { readonly id: string; readonly inicio: string; readonly fin: string; readonly estado: string; readonly clienteKind: string; readonly clienteId: string; }[] | null; };
+}
+
+export interface ReservasAgendaDetalleEntrada {
+  readonly servicio: { readonly kind: "reservas.servicio"; readonly id: string; };
+  readonly desde: string;
+  readonly hasta: string;
+}
+
 export interface ReservasCancelacionEntrada {
   readonly reserva: string;
 }
@@ -100,6 +111,9 @@ export interface OperacionDeLaPuerta<TMetodo extends "GET" | "POST", TConsulta, 
 
 /** Lo que la puerta expone de este orquestador: por flujo, y por su nombre en la puerta. */
 export interface OperacionesDeLaPuerta {
+  readonly "reservas.agenda": {
+    readonly detalle: OperacionDeLaPuerta<"POST", undefined, ReservasAgendaDetalleEntrada, ReservasAgendaDetalle, "ninguna">;
+  };
   readonly "reservas.cancelacion": {
     readonly abrir: OperacionDeLaPuerta<"POST", undefined, ReservasCancelacionEntrada, ReservasCancelacionRespuesta, "requerida">;
     readonly cancelar: OperacionDeLaPuerta<"POST", { readonly id: string; }, undefined, ReservasCancelacionRespuesta, "ninguna">;
@@ -139,6 +153,9 @@ export type TablaDeLaPuerta<TOperaciones> = {
  * mismo documento que el mapa, y `satisfies` los cruza.
  */
 export const OPERACIONES_DE_LA_PUERTA = {
+  "reservas.agenda": {
+    detalle: { metodo: "POST", llave: "ninguna", consulta: [] },
+  },
   "reservas.cancelacion": {
     abrir: { metodo: "POST", llave: "requerida", consulta: [] },
     cancelar: { metodo: "POST", llave: "ninguna", consulta: ["id"] },

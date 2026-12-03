@@ -1,0 +1,63 @@
+<header class="sg-agenda__head">
+  <h2 class="sg-agenda__title">{{ heading() }}</h2>
+  @if (subheading()) {
+    <p class="sg-agenda__lead">{{ subheading() }}</p>
+  }
+</header>
+
+@switch (pantalla()) {
+  @case ('agenda') {
+    <syn-console-shell
+      [config]="consola()"
+      [kpis]="kpis()"
+      [rows]="filas()"
+      [columns]="columnas"
+      [loading]="estado() === 'cargando'"
+      [cellTemplate]="celda"
+      [reportsTemplate]="navegacion"
+      (retry)="leer()"
+    />
+  }
+  @case ('sin-sesion') {
+    <p class="sg-agenda__nota">{{ txt.soloPersonal }}</p>
+    <a class="sg-agenda__cta" [href]="login()">{{ txt.iniciarSesion }}</a>
+  }
+  @case ('sin-rol') {
+    <p class="sg-agenda__nota">{{ txt.soloPersonal }}</p>
+  }
+  @default {
+    <p class="sg-agenda__nota">{{ txt.noDisponible }}</p>
+  }
+}
+
+<p class="sg-agenda__anuncio" role="status" aria-live="polite">{{ anuncio() }}</p>
+
+<ng-template #navegacion>
+  <div class="sg-agenda__dia">
+    <syn-button variant="ghost" size="sm" [label]="txt.anterior" (pressed)="moverDia(-1)" />
+    <syn-button variant="outline" size="sm" [label]="txt.hoy" [disabled]="esHoy()" (pressed)="irAHoy()" />
+    <syn-button variant="ghost" size="sm" [label]="txt.siguiente" (pressed)="moverDia(1)" />
+    @if (enVivo() !== 'conectando') {
+      <p class="sg-agenda__vivo" [class.is-reconectando]="enVivo() === 'reconectando'">
+        {{ enVivo() === 'reconectando' ? txt.reconectando : txt.alDia }}
+      </p>
+    }
+  </div>
+</ng-template>
+
+<ng-template #celda let-fila let-columna="column">
+  @switch (columna.key) {
+    @case ('hora') {
+      <span class="sg-agenda__hora">{{ franja(fila) }}</span>
+    }
+    @case ('servicio') {
+      {{ fila.servicio }}
+    }
+    @case ('cliente') {
+      {{ nombreDe(fila) }}
+    }
+    @case ('estado') {
+      <span class="sg-agenda__estado" [class.is-cancelada]="fila.estado === 'Cancelled'">{{ estadoDe(fila) }}</span>
+    }
+  }
+</ng-template>

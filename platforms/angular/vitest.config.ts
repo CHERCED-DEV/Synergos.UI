@@ -38,6 +38,7 @@ export default defineConfig({
       // esta tabla; el comentario que escribí primero afirmaba justo lo
       // contrario, que es documentación por delante del código (#63).
       '@synergos/vitals-core/inputs': emitido('vitals/core/src/inputs/index.ts'),
+      '@synergos/vitals-core/en-vivo': emitido('vitals/core/src/en-vivo/index.ts'),
       '@synergos/vitals-core': emitido('vitals/core/src/index.ts'),
       '@synergos/core': emitido('platforms/angular/libs/core/src/index.ts'),
       '@synergos/shared': emitido('platforms/angular/libs/shared/src/index.ts'),
