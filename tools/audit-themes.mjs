@@ -221,7 +221,13 @@ const NO_TEXTO = 3.0; // WCAG 1.4.11 — indicador de foco, bordes de control
  * `text-accent` lo mismo siendo texto, con G-5 en 0 fallos. Estos tres son el PISO: si alguno no
  * resuelve en alguna ruta, el arnés sale con 2 en vez de saltarse el par y seguir en verde.
  */
-const PISO = ['--syn-color-action-primary', '--syn-color-action-primary-text', '--syn-color-text-accent'];
+const PISO = [
+  '--syn-color-action-primary',
+  '--syn-color-action-primary-text',
+  '--syn-color-text-accent',
+  // La tinta de la insignia neutral (D-016-B1): si deja de resolver en una ruta, el par no se salta.
+  '--syn-color-badge-neutral-text',
+];
 
 const sinResolver = RUTAS.flatMap(({ id }) => PISO.filter((t) => !resolver(id, t)).map((t) => `${id}: ${t}`));
 if (sinResolver.length) {
@@ -253,6 +259,14 @@ for (const { id: ruta } of RUTAS) {
     if (!fg || !bg) continue;
     const r = ratio(fg, bg, lienzo);
     resultados.push({ ruta, fg: `${rol}-text`, bg: `${rol}-surface`, ratio: r, umbral: AA_TEXTO, pasa: r >= AA_TEXTO });
+  }
+  // La insignia neutral (D-016-B1): su tinta propia sobre la terciaria, que es su fondo. Con una tinta fija oscura daba
+  // 1,0:1 en dark y en auto-dark y 1,4:1 en eventsNight; la tinta no es text-* porque la banda la re-mapea y el fondo no.
+  {
+    const fg = resolver(ruta, '--syn-color-badge-neutral-text');
+    const bg = resolver(ruta, '--syn-color-surface-tertiary');
+    const r = ratio(fg, bg, lienzo);
+    resultados.push({ ruta, fg: 'badge-neutral-text', bg: '--syn-color-surface-tertiary', ratio: r, umbral: AA_TEXTO, pasa: r >= AA_TEXTO });
   }
   // Indicador de foco: 1.4.11 pide 3:1, y se compone sobre cada superficie
   const anillo = resolver(ruta, '--syn-color-focus-ring');
