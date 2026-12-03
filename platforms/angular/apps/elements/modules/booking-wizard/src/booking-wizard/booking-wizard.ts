@@ -27,6 +27,7 @@ import {
   type ConfirmationStep,
 } from '@synergos/shells';
 import {
+  ButtonComponent,
   coerceTrimmedStringInput,
   createConfigInputTransform,
   LiveRegionComponent,
@@ -36,7 +37,7 @@ import {
   SynEmptyStateComponent,
 } from '@synergos/shared';
 import type { BookingWizardProps } from '@synergos/contracts';
-import { normalizeRooms } from './booking-api.client';
+import { BookingApiClient, normalizeRooms } from './booking-api.client';
 import { estadiaPendiente, sinEstadiaPendiente } from './booking-fulfillment.strategy';
 import { cancelarEstadia, consultarEstadia, type EstadiaLeida } from './booking-viaje';
 import {
@@ -48,6 +49,7 @@ import {
   type BookingRoom,
   type BookingSelection,
   type BookingVoucher,
+  type MiReserva,
 } from './booking.model';
 import {
   FLUJO_VIAJES_RESERVA,
@@ -111,6 +113,19 @@ export function mensajeDeLaEstadia(code: string): string {
 const HABITACION_PERDIDA: ReadonlySet<string> = new Set([BOOKING_HOLD_FAILED, 'booking.at_capacity']);
 
 const LOGIN_PATH = '/account/login';
+
+/**
+ * Con qué parámetro llega a «Mi reserva» el enlace del correo de la directa (D-006-H2): el de la ruta que declara el CMS,
+ * `Synergos:Viajes:Reserva:Ruta` (`/hoteles/mi-reserva/?reserva={llave}`). Del lado del CMS lo fija
+ * `MiReservaEnElContenidoTests`, que también exige que la página de destino exista.
+ */
+const PARAMETRO_DE_MI_RESERVA = 'reserva';
+
+/** La llave de «Mi reserva» que trae la página (`?reserva=…`), o vacío. Se queda en la URL: es el marcador de la reserva. */
+function llaveDeMiReserva(): string {
+  if (typeof window === 'undefined') return '';
+  return new URLSearchParams(window.location.search).get(PARAMETRO_DE_MI_RESERVA)?.trim() ?? '';
+}
 
 /** Lo que dice el comprobante de una estadía: el de esta página y el de la que abre el enlace del aviso. */
 const DATOS_DE_LA_ESTADIA = {
@@ -215,6 +230,7 @@ let bookingWizardInstanceId = 0;
   selector: 'sg-booking-wizard',
   standalone: true,
   imports: [
+    ButtonComponent,
     CheckoutWizardComponent,
     ConfirmationShellComponent,
     SynSkeletonComponent,
@@ -232,6 +248,7 @@ export class BookingWizardElementComponent implements OnInit {
   readonly #store = inject(SessionStore);
   readonly #fulfillment = inject(FulfillmentContext);
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  readonly #api = inject(BookingApiClient);
   /** El asistente compartido: su aviso del intento es suyo, y sólo esta ficha sabe cuándo dejó de ser verdad. */
   private readonly asistente = viewChild(CheckoutWizardComponent);
 
@@ -312,7 +329,107 @@ export class BookingWizardElementComponent implements OnInit {
     if (delAviso && this.porLaPuerta() && !this.sinCoordinador()) {
       void this.abrirDelAviso(delAviso);
     }
+    // «Mi reserva» de la directa (D-006-H2): la reserva que abre la llave del correo. La puerta tiene lo suyo.
+    const llave = llaveDeMiReserva();
+    if (llave && !this.porLaPuerta()) {
+      void this.abrirMiReserva(llave);
+    }
   }
+
+  // ─── «Mi reserva» (D-006-H2) ───────────────────────────────────────────────
+  /** La reserva que abrió la llave del correo, como la dijo el servidor. */
+  readonly miReserva = signal<MiReserva | null>(null);
+  /** Lo que pasó al abrirla o al cancelarla: «no la encontramos», «la cancelamos y te devolvemos…». */
+  readonly avisoDeMiReserva = signal('');
+  /** Se pidió cancelar y se está enseñando lo que se devolvería, antes de confirmar. */
+  readonly confirmandoCancelacion = signal(false);
+  readonly cancelando = signal(false);
+  #llaveDeMiReserva = '';
+
+  readonly textoCancelarMiReserva = t('Travel.Booking.MyBookingCancel', 'Cancelar la reserva');
+  readonly textoSiCancelar = t('Travel.Booking.MyBookingConfirmCancel', 'Sí, cancelar');
+  readonly textoNoCancelar = t('Travel.Booking.MyBookingKeep', 'No, mantenerla');
+
+  async abrirMiReserva(llave: string): Promise<void> {
+    this.#llaveDeMiReserva = llave;
+    try {
+      const reserva = await this.#api.miReserva(this.apiBase(), llave);
+      this.miReserva.set(reserva);
+      if (!reserva) {
+        this.avisoDeMiReserva.set(
+          t('Travel.Booking.MyBookingNotFound', 'No encontramos tu reserva. Revisa el enlace de tu correo.'),
+        );
+      }
+    } catch {
+      this.avisoDeMiReserva.set(
+        t('Travel.Booking.MyBookingUnavailable', 'No pudimos abrir tu reserva. Intenta de nuevo en un momento.'),
+      );
+    }
+  }
+
+  /** Lo que se devolvería y lo que se retendría si se cancela hoy: se dice ANTES de cancelar. */
+  readonly resumenDeLaCancelacion = computed(() => {
+    const c = this.miReserva()?.cancelacion;
+    return c
+      ? t('Travel.Booking.MyBookingRefundSummary', 'Si cancelas hoy te devolvemos {devuelto} y se retienen {retenido}.', {
+          devuelto: c.devueltoFormateado,
+          retenido: c.retenidoFormateado,
+        })
+      : '';
+  });
+
+  async cancelarMiReserva(): Promise<void> {
+    if (this.cancelando() || !this.#llaveDeMiReserva) return;
+    this.cancelando.set(true);
+    try {
+      const cancelada = await this.#api.cancelarMiReserva(this.apiBase(), this.#llaveDeMiReserva);
+      this.confirmandoCancelacion.set(false);
+      if (!cancelada) {
+        this.avisoDeMiReserva.set(
+          t('Travel.Booking.MyBookingCancelFailed', 'No pudimos cancelar tu reserva. Intenta de nuevo en un momento.'),
+        );
+        return;
+      }
+      this.avisoDeMiReserva.set(
+        t('Travel.Booking.MyBookingCancelDone', 'Cancelamos tu reserva. Te devolvemos {devuelto}.', {
+          devuelto: cancelada.devueltoFormateado,
+        }),
+      );
+      // Lo que dice ahora el servidor: cancelada y sin nada más que hacer.
+      const reserva = await this.#api.miReserva(this.apiBase(), this.#llaveDeMiReserva).catch(() => null);
+      if (reserva) this.miReserva.set(reserva);
+    } finally {
+      this.cancelando.set(false);
+    }
+  }
+
+  readonly miReservaConfig = computed<ConfirmationShellConfig>(() => ({
+    heading: t('Travel.Booking.MyBookingHeading', 'Tu reserva'),
+    // La política sólo mientras se puede cancelar: en una reserva cancelada o terminada ya no dice nada útil.
+    summary: this.miReserva()?.cancelacion.puede ? this.miReserva()!.cancelacion.politica : '',
+    referenceLabel: t('Travel.Booking.MyBookingReference', 'Número de reserva'),
+    stepsLabel: '',
+  }));
+
+  readonly factsDeMiReserva = computed<readonly ConfirmationFact[]>(() => {
+    const m = this.miReserva();
+    if (!m) {
+      return [];
+    }
+    const estado =
+      m.status === 'Confirmed'
+        ? t('Travel.Booking.MyBookingConfirmed', 'Confirmada')
+        : m.status === 'Cancelled'
+          ? t('Travel.Booking.MyBookingCancelledStatus', 'Cancelada')
+          : m.status;
+    return [
+      ...(m.stayName ? [{ id: 'estadia', label: t('Travel.Booking.MyBookingStay', 'Estadía'), value: m.stayName }] : []),
+      { id: 'entrada', label: DATOS_DE_LA_ESTADIA.entrada, value: m.checkIn || '—' },
+      { id: 'salida', label: DATOS_DE_LA_ESTADIA.salida, value: m.checkOut || '—' },
+      { id: 'total', label: DATOS_DE_LA_ESTADIA.pagado, value: m.totalPriceFormatted || '—' },
+      { id: 'estado', label: t('Travel.Booking.MyBookingStatus', 'Estado'), value: estado },
+    ];
+  });
 
   /**
    * La estadía del enlace del correo (lote 10, 006-H5): la que el servidor dice de ese id, para quien tiene la sesión de

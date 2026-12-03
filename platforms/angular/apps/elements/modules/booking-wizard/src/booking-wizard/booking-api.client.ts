@@ -1,5 +1,12 @@
 import { Injectable } from '@angular/core';
-import type { BookingGuest, BookingOffer, BookingRoom, BookingVoucher } from './booking.model';
+import type {
+  BookingGuest,
+  BookingOffer,
+  BookingRoom,
+  BookingVoucher,
+  MiReserva,
+  MiReservaCancelada,
+} from './booking.model';
 import { formatearImporte } from '@synergos/vitals-core';
 
 /**
@@ -109,6 +116,35 @@ export function normalizeOffers(value: unknown, fallbackCurrency: string): reado
     .filter((offer): offer is BookingOffer => offer !== null);
 }
 
+/** «Mi reserva» como la contesta `GET {apiBase}/mi-reserva` (D-006-H2), o `null` si no trae una reserva. */
+export function normalizeMiReserva(value: unknown): MiReserva | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const reservationId = readString(value['reservationId']).trim();
+  if (!reservationId) {
+    return null;
+  }
+  const c = isRecord(value['cancelacion']) ? value['cancelacion'] : {};
+  return {
+    reservationId,
+    status: readString(value['status']).trim(),
+    stayName: readString(value['stayName']).trim(),
+    checkIn: readString(value['checkIn']).trim(),
+    checkOut: readString(value['checkOut']).trim(),
+    totalPriceFormatted: readString(value['totalPriceFormatted']).trim(),
+    cancelacion: {
+      // Sin la palabra del servidor no se ofrece cancelar: `puede` sólo vale si viene en true.
+      puede: c['puede'] === true,
+      reembolsable: readBoolean(c['reembolsable']),
+      politica: readString(c['politica']).trim(),
+      devueltoFormateado: readString(c['devueltoFormateado']).trim(),
+      retenidoFormateado: readString(c['retenidoFormateado']).trim(),
+      motivo: readString(c['motivo']).trim(),
+    },
+  };
+}
+
 /** Normaliza la ocupación que emite `<synergos-pax-selector>`. */
 export function normalizeRooms(value: unknown): readonly BookingRoom[] {
   const source = isRecord(value) ? value['rooms'] : value;
@@ -197,6 +233,48 @@ export class BookingApiClient {
       // Un estado que no es «confirmado» no es un comprobante: devolverlo dejaría
       // al asistente celebrando una reserva que el motor no aceptó.
       return voucher && voucher.status.toLowerCase() === 'confirmed' ? voucher : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * «Mi reserva» (D-006-H2): la reserva que abre la llave del correo. `null` cuando el servidor no la reconoce —404: sin
+   * llave, una llave ajena o una reserva que no existe, que se dicen igual—; una caída de la red lanza, porque no es lo
+   * mismo que «no la encontramos».
+   */
+  async miReserva(apiBase: string, llave: string): Promise<MiReserva | null> {
+    if (typeof fetch !== 'function') {
+      throw new Error('fetch-unavailable');
+    }
+    if (!apiBase) {
+      throw new Error('sin-api');
+    }
+    const response = await fetch(`${apiBase}/mi-reserva?llave=${encodeURIComponent(llave)}`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (response.status === 404) {
+      await response.body?.cancel();
+      return null;
+    }
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error(`HTTP ${response.status}`);
+    }
+    return normalizeMiReserva(await response.json());
+  }
+
+  /** Cancela la reserva que abre la llave. `null` = no se pudo: el servidor no la canceló o no contestó. */
+  async cancelarMiReserva(apiBase: string, llave: string): Promise<MiReservaCancelada | null> {
+    try {
+      const data = await this.post(apiBase, `${apiBase}/cancel`, { llave });
+      if (!isRecord(data)) {
+        return null;
+      }
+      return {
+        status: readString(data['status']).trim(),
+        devueltoFormateado: readString(data['refundedFormatted']).trim(),
+      };
     } catch {
       return null;
     }
