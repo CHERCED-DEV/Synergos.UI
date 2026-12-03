@@ -45,8 +45,9 @@ export interface IndicadoresDelDia {
   readonly ocupacion: number | null;
 }
 
-export const CONFIRMADA = 'Confirmed';
-export const CANCELADA = 'Cancelled';
+/** Los estados de la agenda (`ReservationStatus` del servicio de reservas): sólo hay dos. */
+export const esConfirmada = (fila: FilaDeLaAgenda): boolean => fila.estado === 'Confirmed';
+export const esCancelada = (fila: FilaDeLaAgenda): boolean => fila.estado === 'Cancelled';
 
 const FECHA = /^(\d{4})-(\d{2})-(\d{2})$/;
 const HORA = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -133,12 +134,12 @@ function minutosAbiertos(servicio: ServicioReservable, fecha: string): number {
  * servicios atienden ese día (una franja a la vez por servicio). Lo cancelado no ocupa.
  */
 export function indicadores(filas: readonly FilaDeLaAgenda[], servicios: readonly ServicioReservable[], fecha: string): IndicadoresDelDia {
-  const confirmadas = filas.filter((f) => f.estado === CONFIRMADA);
+  const confirmadas = filas.filter(esConfirmada);
   const reservados = confirmadas.reduce((total, f) => total + Math.max(0, (Date.parse(f.fin) - Date.parse(f.inicio)) / 60_000), 0);
   const abiertos = servicios.reduce((total, s) => total + minutosAbiertos(s, fecha), 0);
   return {
     reservas: confirmadas.length,
-    canceladas: filas.filter((f) => f.estado === CANCELADA).length,
+    canceladas: filas.filter(esCancelada).length,
     ocupacion: abiertos > 0 ? Math.min(1, reservados / abiertos) : null,
   };
 }

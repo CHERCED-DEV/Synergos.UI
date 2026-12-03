@@ -7,7 +7,8 @@ import {
   type Peticion,
   type ResultadoDelFlujo,
 } from '@synergos/vitals-core';
-import { AGENDA_RELOJ, AgendaElementComponent, sanitizeAgendaConfig } from './agenda';
+import { AgendaElementComponent } from './agenda';
+import { AGENDA_RELOJ, sanitizeAgendaConfig } from './agenda.config';
 import { claveDelCliente, indicadores, rangoDelDia } from './agenda.dia';
 import { nombresDe } from './agenda-api.client';
 import { asentar } from '../../../../../../tools/asentar';
@@ -244,7 +245,9 @@ describe('<synergos-agenda>', () => {
     await montar(PERSONAL, { guion });
 
     // 120 min confirmados sobre 600 (masaje) + 240 (facial) = 14 %.
-    expect(kpis()).toEqual(['Reservas del día 2', 'Ocupación 14 %', 'Canceladas 1']);
+    const porcentaje = new Intl.NumberFormat('es-CO', { style: 'percent' }).format(120 / 840).replace(/\s+/g, ' ');
+    expect(kpis()).toEqual(['Reservas del día 2', `Ocupación ${porcentaje}`, 'Canceladas 1']);
+    expect(porcentaje).toMatch(/^14\s?%$/);
   });
 
   it('si un servicio no contesta no pinta la agenda a medias: dice que no se pudo leer', async () => {

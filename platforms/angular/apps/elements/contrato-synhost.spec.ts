@@ -49,7 +49,7 @@ import { sanitizeGovConfig } from './modules/gov/src/gov/gov';
 import { sanitizeSellerConfig } from './modules/seller/src/seller/seller';
 import { sanitizeAlquilerConfig } from './modules/alquiler/src/alquiler/alquiler';
 import { sanitizeReservaConfig } from './modules/reserva/src/reserva/reserva';
-import { sanitizeAgendaConfig } from './modules/agenda/src/agenda/agenda';
+import { sanitizeAgendaConfig } from './modules/agenda/src/agenda/agenda.config';
 import { sanitizeStorefrontConfig } from './modules/storefront/src/storefront/storefront';
 import { sanitizeTravelShellConfig } from './modules/travel-shell/src/travel-shell/travel-shell';
 import { sanitizeEhrConfig } from './modules/ehr/src/ehr/ehr';
