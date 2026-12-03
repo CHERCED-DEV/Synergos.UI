@@ -890,3 +890,152 @@ describe('La estadía por la puerta (línea 006)', () => {
     });
   });
 });
+
+// ─── «Mi reserva» de la directa (D-006-H2) ──────────────────────────────────────
+describe('Mi reserva (?reserva={llave}, D-006-H2)', () => {
+  const LLAVE = 'RSV-resv_1.abc123';
+  const CONFIRMADA = {
+    reservationId: 'resv_1',
+    status: 'Confirmed',
+    stayName: 'Torre Bocagrande Beach Resort',
+    checkIn: '2026-12-14',
+    checkOut: '2026-12-16',
+    totalPriceFormatted: '$ 440.000',
+    cancelacion: {
+      puede: true,
+      reembolsable: true,
+      politica: 'Cancelación gratuita hasta el 12 de diciembre; después se cobra una noche.',
+      devueltoFormateado: '$ 440.000',
+      retenidoFormateado: '$ 0',
+      motivo: null,
+    },
+  };
+  const CANCELADA = {
+    ...CONFIRMADA,
+    status: 'Cancelled',
+    cancelacion: { ...CONFIRMADA.cancelacion, puede: false, motivo: 'La reserva ya está cancelada.' },
+  };
+
+  let fixture: ComponentFixture<BookingWizardElementComponent>;
+  let cancelada = false;
+  let red: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    installMemoryStorage();
+    cancelada = false;
+    red = vi.fn((url: string, init?: RequestInit) => {
+      if (url.startsWith('/api/booking/mi-reserva?llave=')) {
+        const llave = decodeURIComponent(url.slice('/api/booking/mi-reserva?llave='.length));
+        if (llave !== LLAVE) {
+          return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) } as Response);
+        }
+        return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(cancelada ? CANCELADA : CONFIRMADA) } as Response);
+      }
+      if (url === '/api/booking/cancel' && init?.method === 'POST') {
+        cancelada = true;
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ reservationId: 'resv_1', status: 'Cancelled', refundedFormatted: '$ 440.000' }),
+        } as Response);
+      }
+      return Promise.reject(new Error(`no debería llamarse: ${url}`));
+    });
+    vi.stubGlobal('fetch', red);
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        BookingApiClient,
+        { provide: FULFILLMENT_STRATEGIES, useClass: BookingFulfillmentStrategy, multi: true },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.history.replaceState(null, '', '/');
+  });
+
+  async function abrir(ruta: string, config: object = NEGOCIO_DEL_CMS): Promise<void> {
+    window.history.replaceState(null, '', ruta);
+    fixture = TestBed.createComponent(BookingWizardElementComponent);
+    fixture.componentRef.setInput('config', config);
+    fixture.detectChanges();
+    await settle(fixture);
+  }
+
+  const textoDe = (): string => (fixture.nativeElement.textContent ?? '').replace(/\s+/g, ' ');
+  const boton = (texto: string): HTMLButtonElement | undefined =>
+    [...fixture.nativeElement.querySelectorAll('button')].find(
+      (b) => (b as HTMLButtonElement).textContent?.trim() === texto,
+    ) as HTMLButtonElement | undefined;
+
+  it('enseña la reserva que abre la llave del correo, con su estadía y su estado, y no el asistente', async () => {
+    await abrir(`/hoteles/mi-reserva/?reserva=${encodeURIComponent(LLAVE)}`);
+
+    expect(red).toHaveBeenCalledWith(`/api/booking/mi-reserva?llave=${encodeURIComponent(LLAVE)}`, expect.anything());
+    expect(textoDe()).toContain('Torre Bocagrande Beach Resort');
+    expect(textoDe()).toContain('Confirmada');
+    expect(textoDe()).toContain('resv_1');
+    expect(boton('Cancelar la reserva')).toBeTruthy();
+    expect(fixture.nativeElement.querySelector('syn-checkout-wizard')).toBeNull();
+    // La llave se queda en la URL: es el marcador de la reserva.
+    expect(window.location.search).toBe(`?reserva=${encodeURIComponent(LLAVE)}`);
+  });
+
+  it('dice ANTES lo que devolvería, y al confirmar cancela con la llave y enseña lo que dice el servidor', async () => {
+    await abrir(`/hoteles/mi-reserva/?reserva=${encodeURIComponent(LLAVE)}`);
+
+    boton('Cancelar la reserva')!.click();
+    await settle(fixture);
+    expect(textoDe()).toContain('Si cancelas hoy te devolvemos $ 440.000 y se retienen $ 0.');
+    expect(red).not.toHaveBeenCalledWith('/api/booking/cancel', expect.anything());
+
+    boton('Sí, cancelar')!.click();
+    await settle(fixture, 16);
+
+    const [, init] = red.mock.calls.find(([url]) => url === '/api/booking/cancel') as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({ llave: LLAVE });
+    expect(textoDe()).toContain('Cancelamos tu reserva. Te devolvemos $ 440.000.');
+    expect(textoDe()).toContain('Cancelada');
+    expect(textoDe()).toContain('La reserva ya está cancelada.');
+    expect(boton('Cancelar la reserva')).toBeUndefined();
+    // Ya cancelada, la política de cancelación no se sigue enseñando arriba.
+    expect(textoDe()).not.toContain('Cancelación gratuita hasta');
+  });
+
+  it('«No, mantenerla» no cancela nada', async () => {
+    await abrir(`/hoteles/mi-reserva/?reserva=${encodeURIComponent(LLAVE)}`);
+
+    boton('Cancelar la reserva')!.click();
+    await settle(fixture);
+    boton('No, mantenerla')!.click();
+    await settle(fixture);
+
+    expect(red).not.toHaveBeenCalledWith('/api/booking/cancel', expect.anything());
+    expect(boton('Cancelar la reserva')).toBeTruthy();
+  });
+
+  it('una llave que no abre nada se dice, y el asistente sigue para reservar', async () => {
+    await abrir('/hoteles/mi-reserva/?reserva=otra');
+
+    expect(textoDe()).toContain('No encontramos tu reserva. Revisa el enlace de tu correo.');
+    expect(fixture.nativeElement.querySelector('syn-checkout-wizard')).not.toBeNull();
+  });
+
+  it('sin ?reserva no se pregunta por ninguna reserva, y por la puerta tampoco', async () => {
+    await abrir('/hoteles/mi-reserva/');
+    expect(red).not.toHaveBeenCalled();
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        BookingApiClient,
+        { provide: FULFILLMENT_STRATEGIES, useClass: BookingFulfillmentStrategy, multi: true },
+      ],
+    });
+    await abrir(`/hoteles/?reserva=${encodeURIComponent(LLAVE)}`, { ...NEGOCIO_DEL_CMS, bookingPath: 'puerta' });
+    expect(red).not.toHaveBeenCalled();
+  });
+});
