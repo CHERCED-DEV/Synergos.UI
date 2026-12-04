@@ -6,6 +6,7 @@ import { descubrirFuentes } from './element-sources.mjs';
 import { raicesEnDisco } from './frameworks.mjs';
 import {
   AJENAS_AL_REGISTRO,
+  MEJORA_PROGRESIVA,
   componentesQuePintan,
   etiquetasDeLasFuentes,
   revisarDependencias,
@@ -19,24 +20,6 @@ import {
 
 const REPO = path.resolve(import.meta.dirname, '../..');
 const REGISTRO = JSON.parse(readFileSync(path.join(REPO, 'vitals/contracts/src/element-registry.json'), 'utf8'));
-
-/**
- * Los que todavía pintan una etiqueta cruda sin declararla, censados el 2026-10-09 al arreglar el
- * QR de Eventos. Son el mismo defecto —el elemento queda sin definir y se ve su hueco— pero
- * heredados y fuera de la compra de la F4, y cada uno cambia los `<script>` que el CMS emite en
- * la página de otro vertical: se declaran en su ticket, midiendo esa página. El censo sólo baja.
- */
-const HEREDADOS_SIN_DECLARAR = [
-  'academy → comments-widget',
-  'academy → qr-code',
-  'academy → video-player',
-  'blogs → comments-widget',
-  'blogs → notification-center',
-  'gov → qr-code',
-  'storefront → rating-stars',
-  'travel-shell → qr-code',
-  'travel-shell → seat-map',
-];
 
 const aBarras = (ruta) => ruta.split(path.sep).join('/');
 
@@ -102,16 +85,32 @@ describe('una etiqueta cruda trae su bundle (ADR 0140 F4)', () => {
     );
   });
 
-  it('cada etiqueta cruda está en las dependencies de quien la pinta, salvo las censadas', () => {
+  it('cada etiqueta cruda está en las dependencies de quien la pinta, salvo las de respaldo nativo', () => {
     const { faltan } = revisarDependencias({ registro: REGISTRO, pinta });
-    const nuevas = faltan.filter((f) => !HEREDADOS_SIN_DECLARAR.includes(f));
-    const resueltas = HEREDADOS_SIN_DECLARAR.filter((h) => !faltan.includes(h));
     expect(
-      nuevas,
+      faltan,
       'Pinta una etiqueta cruda que el CMS no carga: el elemento queda sin definir y se ve el hueco. ' +
         'Declarala en `dependencies` de vitals/contracts/src/element-registry.json:',
     ).toEqual([]);
-    expect(resueltas, 'Ya están declaradas: sacalas de HEREDADOS_SIN_DECLARAR.').toEqual([]);
+  });
+
+  it('una etiqueta con respaldo nativo no se declara: saldrían las dos cosas (D-016-E1)', () => {
+    const { dobles, caducas } = revisarDependencias({ registro: REGISTRO, pinta });
+    expect(
+      dobles,
+      'Está en MEJORA_PROGRESIVA y en `dependencies`: la página pintaría el elemento Y su respaldo ' +
+        '(dos hilos). Para declararla hay que sacarla de la lista y quitar el respaldo, con su plan:',
+    ).toEqual([]);
+    expect(caducas, 'El elemento ya no la pinta: sacala de MEJORA_PROGRESIVA.').toEqual([]);
+    for (const razon of Object.values(MEJORA_PROGRESIVA)) expect(razon.length).toBeGreaterThan(20);
+  });
+
+  it('las que dejaban el hueco se cargan con la página que las pinta (D-016-E1)', () => {
+    const deps = (n) => REGISTRO.find((e) => e.name === n)?.dependencies ?? [];
+    expect(deps('storefront')).toContain('rating-stars');
+    expect(deps('academy')).toEqual(expect.arrayContaining(['qr-code', 'video-player']));
+    expect(deps('gov')).toContain('qr-code');
+    expect(deps('travel-shell')).toEqual(expect.arrayContaining(['qr-code', 'seat-map']));
   });
 
   it('el QR de cada entrada y la butaca de Eventos se cargan con la página de la compra', () => {
@@ -158,10 +157,36 @@ describe('el detector', () => {
     const pinta = new Map([
       ['eventos', new Set(['synergos-eventos', 'synergos-flujo', 'synergos-qr-code', 'synergos-countdown-clock', 'synergos-inventada'])],
     ]);
-    expect(revisarDependencias({ registro, pinta })).toEqual({
+    expect(revisarDependencias({ registro, pinta, mejora: {} })).toEqual({
       faltan: ['eventos → qr-code'],
       sobran: ['eventos → faq-section'],
       desconocidas: ['eventos → <synergos-inventada>'],
+      dobles: [],
+      caducas: [],
+    });
+  });
+
+  it('la de respaldo nativo no falta sin declarar, pero declarada es doble; y la que ya no se pinta, caduca', () => {
+    const registro = [
+      { name: 'blogs', tag: 'synergos-blogs', dependencies: ['comments-widget'] },
+      { name: 'academy', tag: 'synergos-academy' },
+      { name: 'comments-widget', tag: 'synergos-comments-widget' },
+    ];
+    const pinta = new Map([
+      ['blogs', new Set(['synergos-comments-widget'])],
+      ['academy', new Set(['synergos-comments-widget'])],
+    ]);
+    const mejora = {
+      'blogs → comments-widget': 'hilo nativo debajo',
+      'academy → comments-widget': 'lista nativa debajo',
+      'gov → qr-code': 'ya no lo pinta',
+    };
+    expect(revisarDependencias({ registro, pinta, mejora })).toEqual({
+      faltan: [],
+      sobran: [],
+      desconocidas: [],
+      dobles: ['blogs → comments-widget'],
+      caducas: ['gov → qr-code'],
     });
   });
 });
