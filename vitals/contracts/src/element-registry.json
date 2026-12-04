@@ -317,7 +317,11 @@
     "alias": "elementSynAcademy",
     "tag": "synergos-academy",
     "tier": "module",
-    "framework": "angular"
+    "framework": "angular",
+    "dependencies": [
+      "qr-code",
+      "video-player"
+    ]
   },
   {
     "name": "alquiler",
@@ -570,7 +574,10 @@
     "alias": "elementSynGov",
     "tag": "synergos-gov",
     "tier": "module",
-    "framework": "angular"
+    "framework": "angular",
+    "dependencies": [
+      "qr-code"
+    ]
   },
   {
     "name": "hero-banner",
@@ -830,7 +837,10 @@
     "alias": "elementSynStorefront",
     "tag": "synergos-storefront",
     "tier": "module",
-    "framework": "angular"
+    "framework": "angular",
+    "dependencies": [
+      "rating-stars"
+    ]
   },
   {
     "name": "tabs",
@@ -895,7 +905,9 @@
     "tier": "module",
     "framework": "angular",
     "dependencies": [
-      "pax-selector"
+      "pax-selector",
+      "qr-code",
+      "seat-map"
     ]
   },
   {

@@ -33,7 +33,7 @@ import {
 } from './lib/synergos-config.mjs';
 import { getArg, DRY_RUN, LOG_PREFIX } from './lib/cli-utils.mjs';
 import { buildManifest, buildContracts, validateManifest } from './lib/manifest-builder.mjs';
-import { resolvePublishVersion } from './lib/cdn-registry.mjs';
+import { conDependenciasDelFuente, resolvePublishVersion } from './lib/cdn-registry.mjs';
 import { revisarRuntime, OK as RUNTIME_OK } from './lib/cdn-runtime-check.mjs';
 import { elegirPlataforma } from './lib/element-sources.mjs';
 import { revisarEnlace } from './lib/puerta-de-enlace.mjs';
@@ -366,6 +366,8 @@ if (published.length > 0) {
     // volvería a apuntar a 0.1.0 y desharía el versionado por contenido.
     const itemVersion = item.version ?? VERSION;
     const majorAlias = `v${itemVersion.split('.')[0]}`;
+    // Lo que el CMS carga junto al elemento sale de aquí: va aunque el bundle no cambie.
+    conDependenciasDelFuente(byElement.get(item.name), item);
     byElement.get(item.name).implementations[item.framework] = {
       latest: itemVersion,
       [majorAlias]: itemVersion,

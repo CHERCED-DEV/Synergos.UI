@@ -13,6 +13,31 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
+ * `dependencies` viaja igual que los campos de identidad: manda el registro fuente. Se BORRA
+ * cuando el fuente ya no la declara; si no, una dependencia retirada sobreviviría para siempre en
+ * el registry de la CDN, que se actualiza in-place.
+ *
+ * El CMS emite el `<script>` de cada dependencia leyendo ESTE registry
+ * (`FileSystemBundleRegistryClient`), no el fuente. `publish.mjs` la tiene que pasar en cada
+ * elemento que publica, también cuando el bundle sale «sin cambios»: declarar una dependencia no
+ * cambia el bundle. Medido el 2026-12-04 (D-016-E1): `publish.mjs` sólo conservaba lo que ya había,
+ * y el registry de la real seguía con `eventos → [countdown-clock]` aunque el fuente declara
+ * `qr-code` y `seat-map` desde la F4.
+ *
+ * @param {{ dependencies?: string[] }} element la entrada del registry de la CDN (se modifica)
+ * @param {{ dependencies?: string[] }} entry la del registro fuente
+ * @returns {typeof element}
+ */
+export function conDependenciasDelFuente(element, entry) {
+  if (Array.isArray(entry.dependencies) && entry.dependencies.length > 0) {
+    element.dependencies = [...entry.dependencies];
+  } else {
+    delete element.dependencies;
+  }
+  return element;
+}
+
+/**
  * Decide bajo QUÉ versión publicar, mirando el contenido en vez de un número fijo.
  *
  * El problema que resuelve: todos los `package.json` dicen `0.1.0`, así que cada
@@ -118,25 +143,16 @@ export function upsertCdnRegistryEntry({ cdnSynergosDir, entry, framework, versi
       alias: entry.alias,
       tag: entry.tag,
       tier: entry.tier,
-      ...(Array.isArray(entry.dependencies) && entry.dependencies.length > 0
-        ? { dependencies: [...entry.dependencies] }
-        : {}),
       implementations: {},
     };
+    conDependenciasDelFuente(element, entry);
     doc.elements.push(element);
   } else {
     // Source registry wins for identity fields — it is the source of truth.
     element.alias = entry.alias;
     element.tag = entry.tag;
     element.tier = entry.tier;
-    // `dependencies` viaja igual que los campos de identidad: manda el registro fuente.
-    // Se BORRA cuando el fuente ya no la declara — si no, una dependencia retirada
-    // sobreviviría para siempre en el registry de la CDN, que se actualiza in-place.
-    if (Array.isArray(entry.dependencies) && entry.dependencies.length > 0) {
-      element.dependencies = [...entry.dependencies];
-    } else {
-      delete element.dependencies;
-    }
+    conDependenciasDelFuente(element, entry);
     if (!element.implementations || typeof element.implementations !== 'object') {
       element.implementations = {};
     }

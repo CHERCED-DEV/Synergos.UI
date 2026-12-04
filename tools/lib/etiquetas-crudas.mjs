@@ -38,6 +38,28 @@ export const AJENAS_AL_REGISTRO = {
     'bundle con definirCoordinador(), no es un bundle aparte que se pueda declarar',
 };
 
+/**
+ * Etiquetas crudas que van SIN declarar a propósito, por elemento (`elemento → nombre`), con su
+ * razón (D-016-E1, A). La plantilla pinta debajo un respaldo nativo que ya cumple. Si el bundle
+ * se carga, el elemento lo reemplaza; si no, queda el respaldo y no hay hueco.
+ *
+ * Declarar una de éstas pinta las DOS cosas, por ejemplo dos hilos de comentarios. Por eso el gate
+ * falla si está aquí y en `dependencies`. Para declararla hay que sacarla de esta lista y quitar el
+ * respaldo, y eso es una vuelta de producto con su plan.
+ *
+ * Medido en la real el 2026-12-04, sin sesión: la publicación de Blogs ve su hilo nativo completo
+ * con el widget sin definir. La pestaña de preguntas del aula y las notificaciones piden sesión;
+ * el respaldo de esas dos está leído en su plantilla.
+ */
+export const MEJORA_PROGRESIVA = {
+  'academy → comments-widget':
+    'la pestaña de preguntas del aula pinta su formulario y su lista nativos debajo del widget',
+  'blogs → comments-widget':
+    'la publicación pinta su hilo de comentarios nativo debajo del widget',
+  'blogs → notification-center':
+    'la página de notificaciones pinta sus pestañas y su lista nativas debajo del centro de notificaciones',
+};
+
 /** Quita los comentarios de un `.ts`/`.tsx`/`.mjs`: la prosa que NOMBRA una etiqueta no la pinta. */
 export function sinComentariosDeCodigo(fuente) {
   return fuente.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
@@ -91,16 +113,22 @@ export function componentesQuePintan(archivos) {
  * @param {{
  *   registro: { name: string, tag: string, dependencies?: string[] }[],
  *   pinta: Map<string, Set<string>>,
+ *   mejora?: Record<string, string>,
  * }} entrada `pinta`: por nombre de elemento, las etiquetas crudas que pinta (con las de sus
- *   librerías ya sumadas)
- * @returns {{ faltan: string[], sobran: string[], desconocidas: string[] }} cada una como
- *   `elemento → nombre` (o `elemento → <etiqueta>` en las desconocidas)
+ *   librerías ya sumadas). `mejora`: las de `MEJORA_PROGRESIVA` (por defecto).
+ * @returns {{ faltan: string[], sobran: string[], desconocidas: string[], dobles: string[],
+ *   caducas: string[] }} cada una como `elemento → nombre` (o `elemento → <etiqueta>` en las
+ *   desconocidas). `dobles`: en la mejora progresiva Y declaradas. `caducas`: en la mejora
+ *   progresiva pero el elemento ya no las pinta.
  */
-export function revisarDependencias({ registro, pinta }) {
+export function revisarDependencias({ registro, pinta, mejora = MEJORA_PROGRESIVA }) {
   const porEtiqueta = new Map(registro.map((e) => [e.tag, e.name]));
+  const conRespaldo = new Set(Object.keys(mejora));
   const faltan = [];
   const sobran = [];
   const desconocidas = [];
+  const dobles = [];
+  const pintadas = new Set();
   for (const elemento of registro) {
     const etiquetas = pinta.get(elemento.name) ?? new Set();
     const necesita = new Set();
@@ -111,8 +139,17 @@ export function revisarDependencias({ registro, pinta }) {
       else desconocidas.push(`${elemento.name} → <${etiqueta}>`);
     }
     const declara = new Set(elemento.dependencies ?? []);
-    for (const n of [...necesita].sort()) if (!declara.has(n)) faltan.push(`${elemento.name} → ${n}`);
+    for (const n of [...necesita].sort()) {
+      const par = `${elemento.name} → ${n}`;
+      pintadas.add(par);
+      if (conRespaldo.has(par)) {
+        if (declara.has(n)) dobles.push(par);
+      } else if (!declara.has(n)) {
+        faltan.push(par);
+      }
+    }
     for (const n of [...declara].sort()) if (!necesita.has(n)) sobran.push(`${elemento.name} → ${n}`);
   }
-  return { faltan, sobran, desconocidas };
+  const caducas = [...conRespaldo].filter((par) => !pintadas.has(par)).sort();
+  return { faltan, sobran, desconocidas, dobles, caducas };
 }
