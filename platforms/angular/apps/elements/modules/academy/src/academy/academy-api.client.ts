@@ -19,6 +19,8 @@ import {
   type ModerationItem,
   type CourseReviewResult,
   type CourseReviewSubmission,
+  type CourseReviewCriterion,
+  type CourseReviewPrompt,
   type CourseReviewSummary,
   type CourseLevel,
   type CourseProgress,
@@ -1048,7 +1050,39 @@ function normalizeDetail(value: unknown, fallbackCurrency: string): CourseDetail
     // Ausente = NO puede. Es el default seguro: ofrecer el formulario a quien el
     // servidor no autorizó es prometer algo que va a rebotar con 403.
     canReview: value['canReview'] === true,
+    reviewCriteria: normalizeCourseReviewPrompts(value['reviewCriteria']),
   };
+}
+
+/** Lo que se le pregunta a quien opina; sin la clave, nada (y la pantalla cae a los del resumen). */
+function normalizeCourseReviewPrompts(value: unknown): readonly CourseReviewPrompt[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value
+    .map((entry): CourseReviewPrompt | null => {
+      if (!isRecord(entry)) {
+        return null;
+      }
+      const id = readString(entry['id']).trim();
+      return id ? { id, label: readString(entry['label']).trim() || id } : null;
+    })
+    .filter((entry): entry is CourseReviewPrompt => entry !== null);
+}
+
+/**
+ * El puntaje de un criterio. Nulo o ausente = nadie lo calificó, y se queda NULO:
+ * `readNumber` lo volvería 0, que afirma una nota que nadie dio (D-VERT-3.1c).
+ */
+function readCriterionScore(value: unknown): number | null {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : null;
+  }
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value.trim());
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
 }
 
 function normalizeCourseReviews(value: unknown): readonly CourseReview[] {
@@ -1106,10 +1140,10 @@ function normalizeCourseReviewSummary(value: unknown): CourseReviewSummary | nul
         }
         const id = readString(entry['id']).trim();
         return id
-          ? { id, label: readString(entry['label']).trim() || id, score: readNumber(entry['score']) }
+          ? { id, label: readString(entry['label']).trim() || id, score: readCriterionScore(entry['score']) }
           : null;
       })
-      .filter((entry): entry is { id: string; label: string; score: number } => entry !== null),
+      .filter((entry): entry is CourseReviewCriterion => entry !== null),
   };
 }
 
@@ -1918,6 +1952,11 @@ function mockDetail(id: string, currency: string): CourseDetail {
       ],
     },
     canReview: true,
+    reviewCriteria: [
+      { id: 'claridad', label: 'Claridad' },
+      { id: 'utilidad', label: 'Utilidad práctica' },
+      { id: 'ritmo', label: 'Ritmo' },
+    ],
     instructor: {
       name: course.instructorName,
       headline: 'Instructor experto · Synergos Academy',

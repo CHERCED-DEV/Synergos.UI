@@ -190,6 +190,26 @@ describe('SH-13 syn-review-panel', () => {
     expect(todos(fixture, 'fieldset.syn-reviews__field')).toHaveLength(3);
   });
 
+  it('el criterio que nadie calificó dice «Sin puntaje», no 0 (D-VERT-3.1c)', () => {
+    const { fixture, host } = mount();
+    host.summary.set({
+      ...RESUMEN,
+      criteria: [
+        { id: 'limpieza', label: 'Limpieza', score: 4.6 },
+        { id: 'ubicacion', label: 'Ubicación', score: null },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(todos(fixture, '.syn-reviews__criterion-score').map((n) => n.textContent?.trim())).toEqual(
+      ['4,6', 'Sin puntaje'],
+    );
+
+    host.config.set({ unratedLabel: 'Aún sin calificar' });
+    fixture.detectChanges();
+    expect(todos(fixture, '.syn-reviews__criterion-score')[1]?.textContent?.trim()).toBe('Aún sin calificar');
+  });
+
   it('un dominio sin criterios tiene sólo la nota global', () => {
     const { fixture, host } = mount();
     host.canReview.set(true);

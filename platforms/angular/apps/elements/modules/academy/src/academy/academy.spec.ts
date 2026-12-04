@@ -1233,8 +1233,24 @@ describe('AcademyElementComponent (v2 sobre shells)', () => {
     // Y los criterios son los de un CURSO, no los de un hotel ni los de un producto.
     const criterios = component.courseReviewSummary().criteria?.map((c) => c.id);
     expect(criterios).toEqual(['claridad', 'utilidad', 'ritmo']);
-    // Se pregunta exactamente por lo que se muestra: los prompts salen del resumen.
+    // Se pregunta por lo mismo que se muestra.
     expect(component.courseReviewPrompts().map((p) => p.id)).toEqual(criterios);
+  });
+
+  it('sin opiniones todavía, quien está matriculado califica igual los tres criterios (D-VERT-3.1c)', async () => {
+    installMemoryStorage();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))));
+    await createComponent();
+    await abrirCurso();
+
+    // Sin opiniones no hay resumen: si las preguntas salieran sólo de él, el
+    // primero en opinar no podría calificar ningún criterio.
+    const detalle = component.detail()!;
+    component.detail.set({ ...detalle, reviews: [], reviewSummary: null, canReview: true });
+    fixture.detectChanges();
+
+    expect(component.courseReviewPrompts().map((p) => p.id)).toEqual(['claridad', 'utilidad', 'ritmo']);
+    expect(fixture.nativeElement.querySelectorAll('fieldset.syn-reviews__field').length).toBe(4);
   });
 
   it('con matrícula se puede opinar, y el envío pide una escala por criterio', async () => {
@@ -1535,6 +1551,46 @@ describe('AcademyApiClient', () => {
     expect(detalle.canReview).toBe(false);
     expect(detalle.reviews).toEqual([]);
     expect(detalle.reviewSummary).toBeNull();
+    expect(detalle.reviewCriteria).toEqual([]);
+  });
+
+  it('el criterio que nadie calificó llega NULO, no 0, y los tres se piden igual (D-VERT-3.1c)', async () => {
+    const client = createClient();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () =>
+            Promise.resolve({
+              course: { id: 'C-1', title: 'Curso', amount: 100, currency: 'COP' },
+              description: 'desc',
+              reviewSummary: {
+                average: 4,
+                count: 1,
+                distribution: [],
+                criteria: [
+                  { id: 'claridad', label: 'Claridad', score: 4 },
+                  { id: 'utilidad', label: 'Utilidad', score: null },
+                  { id: 'ritmo', label: 'Ritmo' },
+                ],
+              },
+              reviewCriteria: [
+                { id: 'claridad', label: 'Claridad' },
+                { id: 'utilidad', label: 'Utilidad' },
+                { id: 'ritmo', label: 'Ritmo' },
+              ],
+            }),
+        } as Response),
+      ),
+    );
+
+    const detalle = await client.course('/api/academy', 'C-1', 'COP');
+
+    // Un 0 afirmaría una nota que nadie dio: nulo o ausente se queda nulo.
+    expect(detalle.reviewSummary?.criteria.map((c) => c.score)).toEqual([4, null, null]);
+    expect(detalle.reviewCriteria.map((c) => c.id)).toEqual(['claridad', 'utilidad', 'ritmo']);
   });
 
   it('normalises a live courses response with derived facets (happy case)', async () => {

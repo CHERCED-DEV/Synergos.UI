@@ -2346,16 +2346,18 @@ export class AcademyElementComponent implements OnInit {
   readonly canReviewCourse = computed(() => this.detail()?.canReview === true);
 
   /**
-   * Los criterios que se le piden a quien escribe. Salen de los que el servidor
-   * ya promedió, así que la pantalla pregunta exactamente por lo que muestra: una
-   * lista escrita a mano acá se desincronizaría del resumen al primer cambio.
+   * Los criterios que se le piden a quien escribe. Los declara el servidor en
+   * `reviewCriteria`, aunque nadie haya opinado todavía: si salieran sólo del
+   * resumen, sin opiniones no habría resumen y el primero no podría calificarlos
+   * nunca (D-VERT-3.1c). Un servidor que no los declare cae a los del resumen.
+   * Una lista escrita a mano acá se desincronizaría del servidor al primer cambio.
    */
-  readonly courseReviewPrompts = computed<readonly ReviewCriterionPrompt[]>(() =>
-    (this.detail()?.reviewSummary?.criteria ?? []).map((criterion) => ({
-      id: criterion.id,
-      label: criterion.label,
-    })),
-  );
+  readonly courseReviewPrompts = computed<readonly ReviewCriterionPrompt[]>(() => {
+    const detalle = this.detail();
+    const pedidos = detalle?.reviewCriteria ?? [];
+    const fuente = pedidos.length > 0 ? pedidos : (detalle?.reviewSummary?.criteria ?? []);
+    return fuente.map((criterion) => ({ id: criterion.id, label: criterion.label }));
+  });
 
   readonly courseReviewBlocked = computed<ReviewBlockedReason | null>(() => {
     if (this.canReviewCourse() || !this.detail()) {
