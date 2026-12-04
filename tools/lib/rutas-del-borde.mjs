@@ -40,7 +40,6 @@ export const SUFIJO_CLIENTE = '-api.client.ts';
  * las dos que fabricaban.
  */
 export const SIN_BORDE = {
-  'academy :: courses/{}/reviews': 'Lectura de reseñas de un curso; degrada a mock con cartel.',
   'academy :: moderation/{}/{}': 'Escritura HONESTA: devuelve `{ ok: false, reason }`, no fabrica.',
   'academy :: reviews/{}/reports': 'Escritura HONESTA: devuelve `{ ok: false, reason }`.',
   'tienda.bandeja :: order/{}/tracking/advance':
