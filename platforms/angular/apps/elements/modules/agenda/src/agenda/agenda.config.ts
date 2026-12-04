@@ -70,6 +70,8 @@ export function sanitizeAgendaConfig(value: AgendaConfig): AgendaConfig {
     camino: coerceStringEnumInput(value.camino, CAMINOS),
     zona: coerceTrimmedStringInput(value.zona),
     acceso: coerceStringEnumInput(value.acceso, ACCESOS),
+    // D-016-Y4: sólo el 1 cambia algo (el título de la agenda pasa a h1); cualquier otro valor la deja en su h2.
+    headingLevel: value.headingLevel === 1 ? 1 : undefined,
   });
 }
 

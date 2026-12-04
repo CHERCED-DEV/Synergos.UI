@@ -289,6 +289,8 @@ export interface AgendaProps {
   readonly zona: string;
   /** sesion */
   readonly acceso: string;
+  /** decision */
+  readonly headingLevel?: number;
 }
 
 /** <synergos-alquiler> · funcionalidad · diccionario: Alquiler */
@@ -931,7 +933,7 @@ export const AGENDA_SYNHOST: ElementoSynHost<AgendaProps> = {
   record: "AgendaProps",
   diccionario: ["Booking.Agenda"],
   claves: ["Booking.Agenda.Bookings","Booking.Agenda.CancelledBooking","Booking.Agenda.CancelledCount","Booking.Agenda.Customer","Booking.Agenda.Defaults.Heading","Booking.Agenda.Empty","Booking.Agenda.Error","Booking.Agenda.Live","Booking.Agenda.Loading","Booking.Agenda.NewBooking","Booking.Agenda.Next","Booking.Agenda.NoName","Booking.Agenda.Occupancy","Booking.Agenda.OnlyStaff","Booking.Agenda.Previous","Booking.Agenda.Reconnecting","Booking.Agenda.Service","Booking.Agenda.SignIn","Booking.Agenda.States.Cancelled","Booking.Agenda.States.Confirmed","Booking.Agenda.Status","Booking.Agenda.Time","Booking.Agenda.Today","Booking.Agenda.Unavailable"],
-  campos: ["heading","subheading","servicios","camino","zona","acceso"],
+  campos: ["heading","subheading","servicios","camino","zona","acceso","headingLevel"],
   listas: {"servicios":["id","nombre","duracionMinutos","dias","abre","cierra","plazoCancelacionHoras"]},
   selectores: [],
   ejemplo: {
@@ -955,7 +957,8 @@ export const AGENDA_SYNHOST: ElementoSynHost<AgendaProps> = {
     ],
     "camino": "no-disponible",
     "zona": "America/Bogota",
-    "acceso": "sin-sesion"
+    "acceso": "sin-sesion",
+    "headingLevel": 1
   },
 };
 

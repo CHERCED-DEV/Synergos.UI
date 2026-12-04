@@ -1,5 +1,9 @@
 <header class="sg-agenda__head">
-  <h2 class="sg-agenda__title">{{ heading() }}</h2>
+  @if (esTituloDeLaPagina()) {
+    <h1 class="sg-agenda__title">{{ heading() }}</h1>
+  } @else {
+    <h2 class="sg-agenda__title">{{ heading() }}</h2>
+  }
   @if (subheading()) {
     <p class="sg-agenda__lead">{{ subheading() }}</p>
   }

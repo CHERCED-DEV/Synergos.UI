@@ -202,6 +202,23 @@ describe('<synergos-agenda>', () => {
     expect(sanitizeAgendaConfig({ ...PERSONAL, acceso: 'admin' }).acceso).toBeUndefined();
   });
 
+  // ── El título: h1 sólo si el editor la marcó como el título de la página (D-016-Y4) ──
+
+  it('marcada como el título de la página, la agenda titula en h1 aunque quien mira no sea del personal', async () => {
+    await montar({ ...PERSONAL, acceso: 'sin-sesion', headingLevel: 1 });
+
+    expect(host().querySelector('h1.sg-agenda__title')?.textContent?.trim()).toBe('Agenda del día');
+    expect(host().querySelector('h2')).toBeNull();
+  });
+
+  it('sin marcar, o con otro nivel, titula en h2', async () => {
+    await montar({ ...PERSONAL, acceso: 'sin-sesion' });
+
+    expect(host().querySelector('h2.sg-agenda__title')?.textContent?.trim()).toBe('Agenda del día');
+    expect(host().querySelector('h1')).toBeNull();
+    expect(sanitizeAgendaConfig({ ...PERSONAL, headingLevel: 2 }).headingLevel).toBeUndefined();
+  });
+
   it('sin el coordinador o sin la puerta dice que no está disponible y no pide nada', async () => {
     const guion = puerta({});
     await montar(PERSONAL, { coordinador: false });

@@ -76,6 +76,8 @@ export class AgendaElementComponent implements OnInit, OnDestroy {
   readonly subheading = computed(() =>
     resolveConfigValue(coerceTrimmedStringInput(this.subheadingInput()), this.config()?.subheading, ''),
   );
+  /** La agenda es lo principal de su página (D-016-Y4): su título es el h1. */
+  readonly esTituloDeLaPagina = computed(() => this.config()?.headingLevel === 1);
   readonly servicios = computed<readonly ServicioReservable[]>(() => this.config()?.servicios ?? []);
   /** Sin acceso declarado nadie es del personal: el CMS lo manda siempre, y standalone no hay sesión. */
   readonly acceso = computed<Acceso>(() => (this.config()?.acceso as Acceso | undefined) ?? 'sin-sesion');
