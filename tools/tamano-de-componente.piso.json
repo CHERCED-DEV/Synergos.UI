@@ -6,6 +6,7 @@
   ],
   "piso": {
     "academy": 1,
+    "agenda": 0,
     "alquiler": 1,
     "booking-wizard": 1,
     "ehr": 1,

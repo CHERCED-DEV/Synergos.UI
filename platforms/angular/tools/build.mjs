@@ -164,6 +164,7 @@ function aliasComunes() {
     // raíz delante `@synergos/vitals-core/inputs` acaba en `…/index.js/inputs`.
     // Costó 236 specs en rojo en la tabla gemela de `vitest.config.ts` (#63).
     '@synergos/vitals-core/inputs': emitido(path.join(REPO, 'vitals/core/src/inputs/index.ts')),
+    '@synergos/vitals-core/en-vivo': emitido(path.join(REPO, 'vitals/core/src/en-vivo/index.ts')),
     '@synergos/vitals-core': emitido(path.join(REPO, 'vitals/core/src/index.ts')),
   };
   for (const lib of BUNDLED_SYNERGOS) {

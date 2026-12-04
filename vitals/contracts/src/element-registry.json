@@ -953,5 +953,12 @@
     "tag": "synergos-reserva",
     "tier": "module",
     "framework": "angular"
+  },
+  {
+    "name": "agenda",
+    "alias": "elementSynAgenda",
+    "tag": "synergos-agenda",
+    "tier": "module",
+    "framework": "angular"
   }
 ]

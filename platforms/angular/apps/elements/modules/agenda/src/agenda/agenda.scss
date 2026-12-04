@@ -1,0 +1,100 @@
+@use 'scss' as syn;
+
+// Los tokens del design system con su respaldo Sass: en desarrollo el CSS del CMS no está, y sin
+// respaldo la pantalla saldría sin color.
+:host {
+  --ag-text: var(--syn-color-text-primary, #{syn.$color-neutral-900});
+  --ag-text-secondary: var(--syn-color-text-secondary, #{syn.$color-neutral-600});
+  --ag-muted: var(--syn-color-text-muted, #{syn.$color-neutral-500});
+  --ag-brand: var(--syn-color-action-primary, #{syn.$color-brand-500});
+  --ag-brand-text: var(--syn-color-action-primary-text, #{syn.$color-neutral-0});
+  --ag-ok: var(--syn-color-state-success-text, #{syn.$color-success-500});
+  --ag-ok-soft: var(--syn-color-state-success-soft, #{syn.$color-success-100});
+  --ag-off: var(--syn-color-state-danger-text, #{syn.$color-danger-500});
+  --ag-off-soft: var(--syn-color-state-danger-soft, #{syn.$color-danger-100});
+
+  display: block;
+  color: var(--ag-text);
+}
+
+.sg-agenda__head {
+  margin-bottom: 1rem;
+}
+
+.sg-agenda__title {
+  margin: 0;
+  font-size: var(--syn-font-size-2xl, 1.5rem);
+  line-height: var(--syn-line-height-tight, 1.25);
+}
+
+.sg-agenda__lead {
+  margin: 0.25rem 0 0;
+  color: var(--ag-text-secondary);
+}
+
+.sg-agenda__nota {
+  margin: 0 0 1rem;
+  color: var(--ag-text-secondary);
+}
+
+.sg-agenda__cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border-radius: var(--syn-radius-md, 0.5rem);
+  background: var(--ag-brand);
+  color: var(--ag-brand-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.sg-agenda__dia {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sg-agenda__vivo {
+  margin: 0 0 0 auto;
+  font-size: var(--syn-font-size-sm, 0.875rem);
+  color: var(--ag-muted);
+
+  &.is-reconectando {
+    color: var(--ag-off);
+  }
+}
+
+.sg-agenda__hora {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sg-agenda__estado {
+  display: inline-block;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: var(--ag-ok-soft);
+  color: var(--ag-ok);
+  font-size: var(--syn-font-size-sm, 0.875rem);
+  font-weight: 600;
+
+  &.is-cancelada {
+    background: var(--ag-off-soft);
+    color: var(--ag-off);
+  }
+}
+
+// La región viva no ocupa sitio: se oye, no se ve.
+.sg-agenda__anuncio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

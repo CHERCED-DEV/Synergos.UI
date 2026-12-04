@@ -810,6 +810,10 @@ const REGISTRY: Record<string, MapperEntry> = {
     tag: 'synergos-reserva',
     map: (d) => toRecord(d),
   },
+  elementSynAgenda: {
+    tag: 'synergos-agenda',
+    map: (d) => toRecord(d),
+  },
 };
 
 export function mapBlockToElementResult(block: BlockConfig): BlockMappingResult {

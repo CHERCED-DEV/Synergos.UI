@@ -129,3 +129,4 @@ export * from './travel-shell-inputs.model';
 export * from './module-mount-inputs.model';
 export * from './alquiler-inputs.model';
 export * from './reserva-inputs.model';
+export * from './agenda-inputs.model';

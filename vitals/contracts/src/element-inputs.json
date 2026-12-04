@@ -5749,5 +5749,25 @@
       "required": false,
       "description": "Supporting line under the headline."
     }
+  ],
+  "agenda": [
+    {
+      "name": "config",
+      "type": "json",
+      "required": false,
+      "description": "Runtime configuration object set by the CMS: the site's bookable services, the site path (door, off or unavailable), its time zone and whether the viewer is business staff; merged over the individual attributes for agenda."
+    },
+    {
+      "name": "heading",
+      "type": "string",
+      "required": false,
+      "description": "Headline shown above the day schedule."
+    },
+    {
+      "name": "subheading",
+      "type": "string",
+      "required": false,
+      "description": "Supporting line under the headline."
+    }
   ]
 }

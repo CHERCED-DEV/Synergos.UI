@@ -9,6 +9,7 @@
       "@synergos/core": ["./libs/core/src/index.ts"],
       "@synergos/vitals-core": ["../../vitals/core/src/index.ts"],
       "@synergos/vitals-core/inputs": ["../../vitals/core/src/inputs/index.ts"],
+      "@synergos/vitals-core/en-vivo": ["../../vitals/core/src/en-vivo/index.ts"],
       "@synergos/shared": ["./libs/shared/src/index.ts"],
       "@synergos/core-assets": ["../../vitals/core-assets/src/index.ts"],
       "@synergos/rendering": ["./libs/rendering/src/index.ts"],
