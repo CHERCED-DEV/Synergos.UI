@@ -62,8 +62,12 @@ export interface ReviewDistributionBar {
 export interface ReviewCriterion {
   readonly id: string;
   readonly label: string;
-  /** Promedio 0..5, ya calculado por el dominio. */
-  readonly score: number;
+  /**
+   * Promedio 0..5, ya calculado por el dominio. **Nulo: nadie lo calificó
+   * todavía**, y sale «Sin puntaje», nunca 0: un 0 afirmaría una nota que nadie
+   * dio (D-VERT-3.1c).
+   */
+  readonly score: number | null;
 }
 
 /** Una reseña publicada. Todo ya formateado por el dominio. */
@@ -156,6 +160,8 @@ export interface ReviewPanelConfig {
   readonly reportedLabel?: string;
   /** Qué decir bajo una reseña en revisión, si el dominio las muestra a su autor. */
   readonly pendingLabel?: string;
+  /** Qué decir en un criterio que nadie calificó todavía. Default «Sin puntaje». */
+  readonly unratedLabel?: string;
 }
 
 const ESTRELLAS = [1, 2, 3, 4, 5] as const;
@@ -217,7 +223,7 @@ const ESTRELLAS = [1, 2, 3, 4, 5] as const;
               @for (item of criteria(); track item.id) {
                 <div class="syn-reviews__criterion">
                   <dt class="syn-reviews__criterion-label">{{ item.label }}</dt>
-                  <dd class="syn-reviews__criterion-score">{{ scoreLabel(item.score) }}</dd>
+                  <dd class="syn-reviews__criterion-score">{{ criterionScoreLabel(item.score) }}</dd>
                 </div>
               }
             </dl>
@@ -505,6 +511,11 @@ export class ReviewPanelComponent {
   }
 
   /** Una nota se lee con un decimal: «4,2». */
+  /** El puntaje de un criterio; el que nadie calificó dice que no lo tiene. */
+  criterionScoreLabel(score: number | null): string {
+    return score === null ? this.config().unratedLabel || 'Sin puntaje' : this.scoreLabel(score);
+  }
+
   scoreLabel(score: number): string {
     return score.toLocaleString('es-CO', {
       minimumFractionDigits: 1,

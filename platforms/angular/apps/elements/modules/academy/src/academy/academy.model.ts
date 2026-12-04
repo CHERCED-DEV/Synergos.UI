@@ -204,6 +204,13 @@ export interface CourseDetail {
    * que `ProductDetail.canReview` de la Tienda.
    */
   readonly canReview: boolean;
+  /**
+   * Los criterios que se le PIDEN a quien opina, aunque nadie haya opinado
+   * todavía (D-VERT-3.1c). Sin opiniones no hay `reviewSummary`, y si las
+   * preguntas salieran sólo de él, el primero no podría calificarlos nunca.
+   * Vacío = el servidor no los declara (y se cae a los del resumen).
+   */
+  readonly reviewCriteria: readonly CourseReviewPrompt[];
 }
 
 /** Una opinión de un curso. */
@@ -228,11 +235,20 @@ export interface CourseReviewBar {
   readonly count: number;
 }
 
-/** Un criterio propio de un curso, ya promediado. */
+/**
+ * Un criterio propio de un curso, ya promediado. `score` nulo: nadie lo calificó
+ * todavía, y se pinta «Sin puntaje», nunca 0 (D-VERT-3.1c).
+ */
 export interface CourseReviewCriterion {
   readonly id: string;
   readonly label: string;
-  readonly score: number;
+  readonly score: number | null;
+}
+
+/** Un criterio que se le pide a quien opina: el gemelo de entrada de `CourseReviewCriterion`. */
+export interface CourseReviewPrompt {
+  readonly id: string;
+  readonly label: string;
 }
 
 export interface CourseReviewSummary {
